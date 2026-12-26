@@ -1,0 +1,1697 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>WinTun — Digital Wind Tunnel by Darshit Shetty</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Archivo:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#07264d;--panel:#0c3058;--panel2:#0f355d;--line:rgba(140,185,220,.38);--ink:#e6f4fd;--mut:#b7cbde;--acc:#ffb000;--acc2:#ffc44d;--good:#6fcfa0;--warn:#ffc44d;--bad:#e0a3a3;--cyan:#8fc3e0}
+html{scroll-behavior:smooth}
+body{margin:0;color:var(--ink);font-family:Archivo,system-ui,sans-serif;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+background-color:var(--bg);
+background-image:linear-gradient(rgba(140,185,220,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(140,185,220,.07) 1px,transparent 1px),linear-gradient(rgba(140,185,220,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(140,185,220,.13) 1px,transparent 1px);
+background-size:24px 24px,24px 24px,120px 120px,120px 120px}
+button,select,input{min-height:36px;font:inherit}
+.wrap{max-width:1280px;margin:0 auto;padding:18px 16px 40px}
+header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:baseline;justify-content:space-between;margin-bottom:14px;border:1px solid var(--line);outline:1px solid rgba(140,185,220,.22);outline-offset:4px;padding:16px 18px;background:#072951}
+h1{margin:0;font-size:clamp(28px,4vw,42px);letter-spacing:.04em;font-weight:800;text-transform:uppercase;font-family:'IBM Plex Mono',monospace}
+h1 span{color:var(--acc)}
+.tag{color:var(--mut);font-size:14px;margin:2px 0 0}
+.tag b{color:var(--ink)}
+.status{font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--mut);border:1px solid var(--line);border-radius:2px;padding:7px 12px;background:rgba(8,32,56,.85)}
+.status i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--good);margin-right:7px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:3px;box-shadow:0 2px 10px rgba(0,0,0,.22)}
+.stage{overflow:hidden}
+.stagebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line)}
+.seg{display:flex;background:#041b39;border:1px solid var(--line);border-radius:2px;padding:3px;gap:3px;flex-wrap:wrap}
+.seg button{background:transparent;border:1px solid transparent;color:var(--mut);padding:6px 12px;border-radius:2px;cursor:pointer;font-weight:600;font-size:13px;font-family:'IBM Plex Mono',monospace}
+.seg button.on{background:var(--acc);color:#231600;border-color:var(--acc);font-weight:700}
+.btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:2px;padding:7px 13px;cursor:pointer;font-weight:600;font-size:13px;font-family:'IBM Plex Mono',monospace}
+.btn:hover{border-color:var(--acc)}
+.canvasbox{position:relative;background:#06080d;line-height:0}
+canvas#flow{width:100%;height:auto;display:block;aspect-ratio:280/175}
+canvas#overlay,canvas#smokeCv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 12px;border-top:1px solid var(--line);font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--mut)}
+.barwrap{position:relative;flex:1;min-width:140px;margin-bottom:14px}
+/* Legend gradients use exactly the contour LUT stops below. */
+.bar{height:12px;border-radius:5px;border:1px solid rgba(255,255,255,.55);background:linear-gradient(90deg,#0e0a33 0%,#1f338c 8%,#244ab5 16%,#0a82c3 25%,#00a7a5 35%,#14c16d 45%,#2ec55e 55%,#42c751 62.5%,#75cf36 70%,#c7cd23 77%,#eec91f 83%,#f79418 89%,#e85517 95%,#c9151e 100%)}
+.bar.cp{background:linear-gradient(90deg,#0004ef 0%,#0029ff 5%,#0051ff 10%,#0078ff 15%,#00a0ff 20%,#00c7ff 25%,#00cedd 30%,#00d4ba 35%,#00da98 40%,#00e074 45%,#00e652 50%,#3ce73d 55%,#7be92a 60%,#bae915 65%,#faeb02 70%,#ffc800 75%,#ffa200 80%,#ff7c00 85%,#f85500 90%,#ef2d00 95%,#e60300 100%)}
+.bar.vort{background:linear-gradient(90deg,#2e6fb0 0%,#3d7fb8 12%,#4a6fa5 25%,#3a4a7a 37%,#1a1e3d 46%,#10131f 50%,#3d1e2e 54%,#8a3a4a 63%,#b84a3a 75%,#d97a3a 88%,#e8b84a 100%)}
+#legTick{position:absolute;top:11px;transform:translateX(-50%);font-size:10.5px;color:var(--mut);white-space:nowrap;text-align:center}
+#legTick:before{content:"";display:block;width:1px;height:5px;background:var(--mut);margin:0 auto 1px}
+.readouts{display:grid;grid-template-columns:.95fr 1.02fr .78fr .98fr 1.18fr 1.24fr;gap:1px;background:var(--line);border-top:1px solid var(--line)}
+@media(max-width:760px){.readouts{grid-template-columns:repeat(3,1fr)}}
+.ro{background:#0b2f57;padding:11px 9px;min-width:0;overflow-wrap:normal;word-break:normal;hyphens:none}
+.ro small{display:block;color:var(--mut);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;font-weight:700;line-height:1.35;overflow-wrap:normal;word-break:normal;hyphens:none}
+.ro small .nowrap{white-space:nowrap}
+.ro b{display:block;font-family:"IBM Plex Mono",monospace;font-size:clamp(14px,1.65vw,20px);font-weight:600;white-space:nowrap;line-height:1.3;margin-top:2px;letter-spacing:-.02em}
+.ro b#roForce{font-size:clamp(13px,1.45vw,18px)}
+.ro b .unit{font-size:.78em;color:var(--acc2);white-space:nowrap}
+.ro b.state{font-family:Archivo,system-ui,sans-serif;font-size:16px;font-weight:700;white-space:normal;overflow-wrap:normal;word-break:normal;hyphens:none;line-height:1.3}
+.ro b.pos{color:var(--good)} .ro b.neg{color:var(--bad)}
+.ro small.sub{text-transform:none;letter-spacing:0;font-weight:500;margin-top:2px;white-space:normal}
+.qualnote{padding:9px 12px;border-top:1px solid var(--line);font-size:12px;color:var(--mut);line-height:1.55}
+.qualnote b{color:var(--acc2)}
+.panel{padding:16px}
+.panel h2{margin:0 0 4px;font-size:15px}
+.panel .sub{color:var(--mut);font-size:12.5px;margin:0 0 14px;line-height:1.45}
+label.lab{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan);font-weight:700;margin:16px 0 7px}
+label.lab:first-of-type{margin-top:0}
+select{width:100%;background:#072951;color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:8px 10px}
+.sliderrow{display:flex;align-items:center;gap:10px}
+input[type=range]{flex:1;accent-color:var(--acc);min-height:36px}
+.val{font-family:"IBM Plex Mono",monospace;font-size:14px;min-width:74px;text-align:right;color:var(--acc2)}
+.ticks{display:flex;justify-content:space-between;font-family:"IBM Plex Mono",monospace;font-size:10.5px;color:var(--mut);margin-top:-4px}
+.seg.full{width:100%}.seg.full button{flex:1;padding:7px 2px;font-size:12px;white-space:nowrap}
+.check{display:flex;align-items:center;gap:10px;padding:9px 2px;cursor:pointer;font-weight:600;font-size:14px;min-height:40px}
+.check input{width:20px;height:20px;accent-color:var(--acc)}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.btnrow .btn{flex:1}
+.note{font-size:12px;color:var(--mut);line-height:1.55;background:#072951;border:1px dashed var(--line);border-radius:2px;padding:10px 12px;margin-top:16px}
+.note b{color:var(--acc2)}
+.chartcard{margin-top:14px;padding:16px}
+.chartcard h2{margin:0;font-size:15px}
+.chartcard p{color:var(--mut);font-size:13.5px;margin:4px 0 10px;line-height:1.5}
+canvas#chart{width:100%;height:auto;display:block;background:#062244;border:1px solid var(--line);border-radius:2px}
+.about{margin-top:14px;padding:22px}
+.about h2{margin:0 0 6px;font-size:20px}
+.about h3{margin:22px 0 6px;font-size:15px;color:var(--acc2);font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.06em}
+.about p,.about li{color:#dbe7f2;line-height:1.65;font-size:14.5px}.about b,.about strong{color:var(--acc2)}.points{list-style:none;margin:10px 0;padding:0}.points li{border-top:1px dashed rgba(140,185,220,.35);padding:11px 4px 11px 44px;position:relative}.points li:last-child{border-bottom:1px dashed rgba(140,185,220,.35)}.points .no{position:absolute;left:4px;top:11px;font-family:'IBM Plex Mono',monospace;color:var(--acc);font-weight:600}.presetrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.presetrow button{flex:1;white-space:nowrap;background:#041b39;border:1px solid var(--line);color:var(--mut);border-radius:2px;padding:6px 4px;cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:12.5px;min-height:36px}.presetrow button.on{background:var(--acc);color:#231600;border-color:var(--acc2);font-weight:700}.dimline{display:flex;align-items:center;gap:8px;color:var(--cyan);font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin:0 0 8px}.dimline:before,.dimline:after{content:'';flex:1;border-top:1px solid var(--cyan)}
+.eq{font-family:'IBM Plex Mono',monospace;background:#041b39;border:1px dashed var(--line);border-radius:2px;padding:10px 12px;font-size:13px;overflow-wrap:anywhere;color:var(--ink);margin:8px 0}
+/* Equation sheet: drafting-note style, left-aligned, numbers at right */
+.eqsheet{margin:6px 0 2px;border-top:1px solid var(--line)}
+.eqgroup{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);margin:18px 0 2px}
+.eqrow{display:flex;align-items:baseline;gap:14px;padding:9px 2px 7px;border-bottom:1px solid rgba(140,185,220,.25)}
+.eqbody{flex:1;min-width:0;overflow-wrap:break-word;font-family:'STIX Two Math','Cambria Math',Georgia,'Times New Roman',serif;font-size:clamp(15px,2.2vw,18px);line-height:1.55;color:var(--ink)}
+.eqbody i{font-style:italic}
+.eqno{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--acc2);white-space:nowrap}
+.eqdef{font-size:12.5px;color:var(--mut);line-height:1.55;padding:2px 2px 8px 2px;border-bottom:1px solid rgba(140,185,220,.25)}
+.eqdef b{color:var(--acc2)}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .18em;line-height:1.25}
+.frac>span:first-child{border-bottom:1px solid currentColor;padding:0 .35em}
+.frac>span:last-child{padding:0 .35em}
+.frac.sm{font-size:.82em}
+sub,sup{font-size:.68em;line-height:0}
+.smallnote{font-size:12px;color:var(--mut);line-height:1.55;margin:8px 0 0}
+.smallnote b{color:var(--acc2)}
+.fluidnote{font-size:12px;color:var(--mut);line-height:1.6;margin:8px 0 0;border-top:1px dashed rgba(140,185,220,.35);padding-top:8px}
+.fluidnote b{color:var(--acc2)}
+.proptable{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;margin:2px 0 4px}
+.proptable col.c1{width:30%}.proptable col.c2{width:27%}.proptable col.c3{width:25%}.proptable col.c4{width:18%}
+.proptable caption{text-align:left;font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan);padding:2px 0 4px}
+.proptable th,.proptable td{padding:6px 3px;border-bottom:1px solid rgba(140,185,220,.25);white-space:nowrap;overflow-wrap:normal;word-break:normal;hyphens:none;text-align:right;vertical-align:baseline}
+.proptable th:first-child,.proptable td:first-child{text-align:left;padding-left:0}
+.proptable th:last-child,.proptable td:last-child{padding-right:8px;color:var(--mut)}
+.proptable thead th{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan);font-weight:600}
+.proptable td{color:var(--mut)}
+.proptable td.num{font-family:'IBM Plex Mono',monospace;color:var(--ink);font-size:11.5px}
+.layout>*{min-width:0}.seg button{min-width:0;white-space:nowrap}img,canvas{max-width:100%}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:8px 28px}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
+footer{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between;color:var(--mut);font-size:13px;margin-top:18px;line-height:1.6}
+footer a{color:var(--acc2);padding:6px 0;display:inline-block}
+.warn{color:var(--warn)}
+.condlabel{font-family:'IBM Plex Mono',monospace;font-size:13.5px;color:var(--acc2);border:1px dashed var(--line);border-radius:2px;padding:8px 11px;margin:0 0 10px;background:#041b39}
+.ctxnote{font-size:12px;color:var(--mut);line-height:1.55;margin:7px 0 0}
+.ctxnote b{color:var(--acc2)}
+
+.flowcard{margin-top:14px;padding:16px}
+.flowcard h2{margin:0;font-size:15px}
+.flowcard>p{color:var(--mut);font-size:13.5px;margin:4px 0 12px;line-height:1.55}
+.flowgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:760px){.flowgrid{grid-template-columns:1fr}}
+.flowitem{border:1px solid var(--line);border-top:3px solid var(--cyan);border-radius:2px;padding:11px 12px;background:#0b2f57}
+.flowitem h3{margin:0 0 5px;font-size:13.5px;font-family:'IBM Plex Mono',monospace;letter-spacing:.03em}
+.flowitem p{margin:0;color:#dbe7f2;font-size:12.5px;line-height:1.55}
+.flowitem p b{color:var(--acc2)}
+.flowitem .crit{display:block;margin-top:6px;font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--cyan);line-height:1.5}
+.flowitem.good{border-top-color:var(--good)}.flowitem.good h3{color:var(--good)}
+.flowitem.lime{border-top-color:#9fc46a}.flowitem.lime h3{color:#b5d18a}
+.flowitem.amber{border-top-color:var(--acc)}.flowitem.amber h3{color:var(--acc2)}
+.flowitem.red{border-top-color:#c97a7a}.flowitem.red h3{color:#e0a3a3}
+.flowitem.cyan h3{color:var(--cyan)}
+.btncaption{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin-top:10px;font-size:12px;color:var(--mut);line-height:1.55}
+@media(max-width:760px){.btncaption{grid-template-columns:1fr}}
+.btncaption b{color:var(--acc2)}
+.refcard{margin-top:14px;padding:16px}
+.refcard h2{margin:0 0 6px;font-size:15px}
+.refcard p{color:#dbe7f2;font-size:13px;line-height:1.6;margin:0}
+.refcard b{color:var(--acc2)}
+
+/* Justified prose; equations and units are kept unbroken (nbsp / word-joiners in markup). */
+p,li,.qualnote,.qualbody,.ctxnote,.fluidnote,.smallnote,.eqdef,.btncaption span,.flowitem p,.phenom p,.accbody p,.subaccbody p,.tag,footer span{text-align:justify;text-justify:inter-word;hyphens:none}
+.eqbody{text-align:left;overflow-wrap:normal;word-break:normal}
+.nb{white-space:nowrap;hyphens:none}
+.panel>h2{margin-bottom:14px}
+@media(max-width:640px){p,li,.eqdef,.flowitem p,.phenom p{hyphens:auto}.nb,.eqbody,.crit{hyphens:none}}
+/* Accordion dropdowns (native details: keyboard accessible, print-expandable) */
+details.acc,details.subacc,details.smallacc{border:1px solid var(--line);border-radius:2px;background:#0b2f57;margin-top:10px}
+details.subacc{background:#092a4e;margin-top:8px}
+details.smallacc{background:#072951;margin-top:8px}
+details.acc>summary,details.subacc>summary,details.smallacc>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;min-height:44px;font-family:'IBM Plex Mono',monospace;font-weight:600;color:var(--ink);text-align:left}
+details.subacc>summary{padding:10px 12px;font-size:13.5px}
+details.smallacc>summary{padding:9px 11px;font-size:12px;color:var(--acc2)}
+details.acc>summary::-webkit-details-marker,details.subacc>summary::-webkit-details-marker,details.smallacc>summary::-webkit-details-marker{display:none}
+details.acc>summary:after,details.subacc>summary:after,details.smallacc>summary:after{content:"+";flex:none;color:var(--acc);font-size:20px;line-height:1;font-weight:600}
+details.acc[open]>summary:after,details.subacc[open]>summary:after,details.smallacc[open]>summary:after{content:"\2212"}
+details.acc>summary:hover,details.subacc>summary:hover,details.smallacc>summary:hover{color:var(--acc2)}
+details.acc>summary:focus-visible,details.subacc>summary:focus-visible,details.smallacc>summary:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.accbody{padding:4px 14px 14px;border-top:1px dashed rgba(140,185,220,.35)}
+.subaccbody{padding:2px 12px 12px;border-top:1px dashed rgba(140,185,220,.3)}
+.subaccbody p,.accbody>p{color:#dbe7f2;line-height:1.65;font-size:14px;margin:8px 0 0}
+.subacc .no{color:var(--acc);margin-right:10px}
+details[open]>.accbody,details[open]>.subaccbody,details[open]>.flowbody,details[open]>.phenombody{animation:accIn .25s ease}
+@keyframes accIn{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}details[open]>.accbody,details[open]>.subaccbody,details[open]>.flowbody,details[open]>.phenombody{animation:none}}
+/* Long notes under the stage / chart become dropdowns */
+details.qualacc{border-top:1px solid var(--line)}
+details.qualacc>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;min-height:44px;font-size:12.5px;font-weight:700;color:var(--acc2);text-align:left}
+details.qualacc>summary::-webkit-details-marker{display:none}
+details.qualacc>summary:after{content:"+";flex:none;color:var(--acc);font-size:18px;line-height:1}
+details.qualacc[open]>summary:after{content:"\2212"}
+.qualbody{padding:0 12px 12px;font-size:12px;color:var(--mut);line-height:1.6}
+.qualbody b{color:var(--acc2)}
+.chartcard details.acc{margin:0 0 10px}
+.chartcard .accbody p{color:var(--mut);font-size:13.5px;line-height:1.6;margin:8px 0 0}
+/* Flow classification: full width, dropdown card per state */
+.flowcard,.refcard,.phenomcard{margin-top:14px;padding:18px}
+.flowgrid{grid-template-columns:repeat(4,1fr);align-items:start}
+@media(max-width:1020px){.flowgrid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.flowgrid{grid-template-columns:1fr}}
+details.flowitem{padding:0}
+details.flowitem>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;min-height:48px;font-family:'IBM Plex Mono',monospace;font-size:13.5px;font-weight:700;letter-spacing:.03em;text-align:left}
+details.flowitem>summary::-webkit-details-marker{display:none}
+details.flowitem>summary:after{content:"+";flex:none;color:var(--acc);font-size:18px;line-height:1}
+details.flowitem[open]>summary:after{content:"\2212"}
+details.flowitem.good>summary{color:var(--good)}details.flowitem.lime>summary{color:#b5d18a}
+details.flowitem.amber>summary{color:var(--acc2)}details.flowitem.red>summary{color:#e0a3a3}
+details.flowitem.cyan>summary{color:var(--cyan)}
+.flowbody{padding:0 12px 12px}
+.refcard details.acc{margin-top:0}
+/* Key flow phenomena */
+.phenomcard h2{margin:0;font-size:15px}
+.phenomcard>p{color:var(--mut);font-size:13.5px;margin:4px 0 12px;line-height:1.6}
+.phenomgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:start}
+@media(max-width:1020px){.phenomgrid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:620px){.phenomgrid{grid-template-columns:1fr}}
+details.phenom{border:1px solid var(--line);border-top:3px solid var(--cyan);border-radius:2px;background:#0b2f57}
+details.phenom>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;min-height:48px;font-family:'IBM Plex Mono',monospace;font-size:13.5px;font-weight:700;color:var(--cyan);text-align:left}
+details.phenom>summary::-webkit-details-marker{display:none}
+details.phenom>summary:after{content:"+";flex:none;color:var(--acc);font-size:18px;line-height:1}
+details.phenom[open]>summary:after{content:"\2212"}
+.phenombody{padding:0 12px 12px}
+.phenombody p{margin:0 0 7px;color:#dbe7f2;font-size:12.5px;line-height:1.6}
+.phenombody p:last-child{margin-bottom:0}
+.phenombody b{color:var(--acc2)}
+@media print{details.acc,details.subacc,details.smallacc,details.flowitem,details.phenom{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>Win<span>Tun</span></h1>
+    <p class="tag">WINd TUNnel — an open, AI-assisted digital wind tunnel by <b>Darshit Shetty</b>, final-year aerospace engineer. Physics &amp; validation: Darshit. Implementation: AI-assisted.</p>
+  </div>
+  <div class="status"><i></i><span id="fps">— fps</span> · D2Q9 lattice-Boltzmann (TRT + Smagorinsky LES) · live solver</div>
+</header>
+
+<div class="layout">
+  <div>
+    <section class="card stage" aria-label="Flow visualisation">
+      <div class="stagebar">
+        <div class="seg" role="group" aria-label="View">
+          <button id="vVel" class="on">Velocity</button>
+          <button id="vPres">Pressure (Cp)</button>
+          <button id="vVort">Vorticity</button>
+        </div>
+        <div class="seg" role="group" aria-label="Velocity colour scale" id="velScaleSeg">
+          <button data-vs="rel" class="on" title="Velocity normalised by the freestream speed: 0 to 1.6 U∞">Relative U/U∞</button>
+          <button data-vs="abs" title="Velocity in metres per second on a fixed physical scale for the selected fluid">Absolute m/s</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" id="pauseBtn">Pause</button>
+          <button class="btn" id="resetBtn">Reset flow</button>
+        </div>
+      </div>
+      <div class="canvasbox">
+        <canvas id="flow" width="448" height="280"></canvas>
+        <canvas id="smokeCv" width="560" height="350"></canvas>
+        <canvas id="overlay" width="560" height="350"></canvas>
+      </div>
+      <div class="legend"><span id="legLo">0</span><div class="barwrap"><div class="bar" id="legBar"></div><span id="legTick" style="left:62.5%">1.0 U∞</span></div><span id="legHi">1.6 U∞</span><span id="legName">speed |u| ⁠/⁠ U∞ relative (fixed scale)</span></div>
+      <div class="readouts">
+        <div class="ro"><small id="roCLLab">CL lift coeff.</small><b id="roCL">—</b><small class="sub" id="roCLsd">mean ± std-dev</small></div>
+        <div class="ro"><small id="roCDLab">CD drag coeff.</small><b id="roCD">—</b><small class="sub" id="roCDsd">mean ± std-dev</small></div>
+        <div class="ro"><small id="roLDLab">L⁠/⁠D efficiency</small><b id="roLD">—</b></div>
+        <div class="ro"><small id="roReLab">Reynolds <span class="nowrap">(c = 1 m)</span></small><b id="roRe">—</b><small class="sub" id="roReLat">lattice Re —</small></div>
+        <div class="ro"><small id="roForceLab">Lift ⁠/⁠ span</small><b id="roForce">—</b></div>
+        <div class="ro"><small id="roStateLab">Flow state <span class="nowrap">(measured)</span></small><b id="roState" class="state">starting…</b></div>
+      </div>
+      <details class="qualacc" id="qualNote"><summary>Qualitative low-Re estimates — reading the contours</summary><div class="qualbody">CL, CD and L⁠/⁠D are time-averaged solver results at <span id="qualRe">lattice Re ≈ —</span>, substantially below the physical Reynolds number indicated. At lattice Reynolds numbers of order 10³ the boundary layer is thick and separates early; CD is therefore higher and L⁠/⁠D lower than in high-Reynolds-number reference polars. The difference reflects low-Reynolds-number physics and grid resolution rather than a calibration error, and no calibration factor is applied. L⁠/⁠D values of order 2–⁠4 are obtained, with lower values for clean sections and higher values for high-lift configurations; values in the tens require a turbulent boundary layer at Re ≈ 10⁶. In the velocity view, the deep indigo region at the leading edge marks the <b>stagnation point</b>, the green field marks the freestream (1.0 U⁠<sub>∞</sub>), the yellow⁠/⁠orange band above the section marks acceleration over the suction surface (≈1.2–⁠1.5 U⁠<sub>∞</sub>), teal and green below the section mark slower flow, and the blue wake marks the velocity deficit. The deep-blue layer over the aft upper surface at high α is the <b>separated boundary layer</b> at lattice Re ≈ 10³, with the high-speed band displaced above its shear layer; at flight Reynolds numbers a turbulent boundary layer remains attached over a greater portion of the chord. The mixing-length closure (Eq. 11) reduces the thickness of that layer at low α without removing genuine high-α separation. Contours are <b>time-smoothed</b> (velocity ≈140-step and pressure ≈300-step exponential averages, with a shorter averaging time immediately after a parameter change, plus a small spatial filter; streamlines and smoke follow the smoothed velocity), the display is cropped to 2.33 chords × 1.46 chords within a larger solver domain, colour scales are <b>fixed</b> and do not auto-rescale, and CL⁠/⁠CD are reported as mean ± standard deviation over the averaging window. The velocity view offers two fixed scales. <b>Relative</b> (default) plots |<i>u</i>|⁠/⁠U⁠<sub>∞</sub> on 0–⁠1.6, so the freestream is green at every selected speed and the pattern shows acceleration and deficit relative to the stream. <b>Absolute</b> plots dimensional speed in m⁠/⁠s on a fixed physical scale for the fluid (0–⁠90 m⁠/⁠s in air, 0–⁠25 m⁠/⁠s in water), so the whole field moves toward the blue, low-speed end of the palette as selected speed is reduced and toward the yellow–red end as it is increased; in the limit of zero speed the field would be uniformly at the zero-speed colour, although the speed range itself begins at 5 m⁠/⁠s in air and 1 m⁠/⁠s in water, where the Reynolds-number mapping remains defined. The legend states the active mode and scale, with the freestream position marked. Pressure remains plotted as the coefficient Cp, which is normalised by dynamic pressure by definition; dimensional pressure differences scale with ½ρU⁠<sub>∞</sub>². Smoke tracer motion is time-scaled for display in proportion to the selected speed, as described in Method 03. <span id="avgNote"></span></div></details>
+    </section>
+
+    <section class="card chartcard">
+      <div class="dimline">Drawing · Polar</div><h2>CL, CD &amp; L⁠/⁠D vs angle of attack α</h2>
+      <details class="acc"><summary>Polar recording and dataset conditions</summary><div class="accbody"><p>All three series are recorded together after the flow has settled at each angle (900 settling steps followed by a 600-step averaging window). A polar is obtained by holding successive α settings between −10° and +20° until each point records; the preset buttons provide standard increments. <b style="color:var(--acc2)">CL</b> and <b style="color:var(--cyan)">CD</b> are plotted against the left axis and <b>L⁠/⁠D</b> against the right axis. The dashed line denotes thin-aerofoil theory (2π⁠/⁠rad ≈ 0.11⁠/⁠degree), which exceeds the computed lift slope because the laminar boundary layer separates early at lattice Reynolds number. The ring marks the current α. <b>Each dataset is keyed to its full test condition</b> — body, configuration (including DRS state and flat-plate orientation), fluid and speed. Changing speed or any other condition switches the chart to that condition&rsquo;s dataset; points recorded at other conditions are retained separately and restored on switching back, never merged into a single line.</p></div></details>
+      <div class="condlabel" id="chartCond">Condition —</div>
+      <canvas id="chart" width="900" height="430"></canvas>
+      <div class="btnrow">
+        <button class="btn" id="pngBtn">Export PNG snapshot</button>
+        <button class="btn" id="csvBtn">Export polar CSV</button>
+        <button class="btn" id="clearBtn" title="Deletes recorded points for the current condition only; datasets at other speeds, bodies and configurations are retained.">Reset graph (this condition)</button>
+        <button class="btn" id="clearAllBtn" title="Deletes every stored polar dataset, for all bodies, configurations, fluids and speeds.">Clear all datasets</button>
+      </div>
+      <div class="btncaption">
+        <span><b>Reset graph (this condition)</b> deletes the recorded points for the condition named above only. Datasets recorded at other speeds, bodies, configurations or fluids are retained and reappear when those conditions are reselected.</span>
+        <span><b>Clear all datasets</b> deletes every stored polar dataset — all bodies, configurations, fluids and speeds — and cannot be undone. Exported CSV files are unaffected.</span>
+      </div>
+    </section>
+
+  </div>
+
+  <aside class="card panel" aria-label="Controls">
+    <h2>Test section controls</h2>
+
+    <label class="lab" for="bodySel">Test body</label>
+    <select id="bodySel">
+      <optgroup label="Symmetrical NACA">
+        <option value="0009">NACA 0009</option>
+        <option value="0012" selected>NACA 0012</option>
+        <option value="0015">NACA 0015</option>
+        <option value="0018">NACA 0018</option>
+      </optgroup>
+      <optgroup label="Non-symmetrical (cambered) NACA">
+        <option value="2412">NACA 2412</option>
+        <option value="2415">NACA 2415</option>
+        <option value="4412">NACA 4412</option>
+        <option value="4415">NACA 4415</option>
+      </optgroup>
+      <optgroup label="Other bodies">
+        <option value="f1">F1 rear wing (inverted, multi-element)</option>
+        <option value="cyl">Cylinder</option>
+        <option value="plate">Flat plate</option>
+        <option value="nozzle">Converging–diverging nozzle (internal flow)</option>
+      </optgroup>
+    </select>
+
+    <label class="lab">Configuration</label>
+    <div class="seg full" id="configSeg">
+      <button data-c="clean" class="on">Clean</button>
+      <button data-c="slat">Slat</button>
+      <button data-c="flap">Flap</button>
+      <button data-c="both">Slat+Flap</button>
+    </div>
+
+    <div id="drsRow" style="display:none">
+      <label class="lab">DRS (drag reduction system)</label>
+      <div class="seg full" id="drsSeg">
+        <button data-drs="closed" class="on">DRS closed</button>
+        <button data-drs="open">DRS open</button>
+      </div>
+      <details class="smallacc"><summary>DRS operation and reference condition</summary><div class="subaccbody"><p class="ctxnote">The F1 rear wing carries its design incidence in the element geometry, so the reference condition is <b>α = 0°</b> with downforce (negative CL). <b>Closed:</b> flap element at −20° with its leading edge low and the slot narrow, maximum downforce and drag. <b>Open:</b> the flap rotates about a pivot near its trailing edge through 28° to +8°, slightly nose-up past horizontal, over ≈0.6 s, so the leading edge rises well clear of the main element and the slot gap opens fully while the trailing edge stays almost stationary, reducing downforce magnitude and drag. Closing lowers the leading edge back down and closes the slot. Each DRS state records a separate polar dataset.</p></div></details>
+    </div>
+    <div id="plateRow" style="display:none">
+      <label class="lab">Flat-plate orientation</label>
+      <div class="seg full" id="plateSeg">
+        <button data-plate="edge" class="on">Edge-on (thin)</button>
+        <button data-plate="face">Face-on (broad)</button>
+      </div>
+      <details class="smallacc"><summary>Orientation and coefficient reference</summary><div class="subaccbody"><p class="ctxnote"><b>Edge-on:</b> the thin edge faces the flow and α is the plate incidence. <b>Face-on:</b> the plate rotates ≈90° so the broad flat side is normal to the flow at α = 0°; α then measures deviation from face-on. Coefficients use the plate width (1 m reference length) in both orientations; face-on CD is of order 1.5–⁠2 for an isolated plate; in this section, blockage (plate height ≈31% of section height) and the unsteady shedding wake raise the mean substantially, to values of order 3–5 at lattice Re ≈1,700, depending on the averaging window. Each orientation records a separate polar dataset.</p></div></details>
+    </div>
+    <div id="nozzleNote" style="display:none">
+      <label class="lab">Nozzle test section</label>
+      <details class="smallacc"><summary>Nozzle geometry and scope</summary><div class="subaccbody"><p class="ctxnote">Internal flow through a <b>converging–diverging nozzle</b> (inlet height 1.04 m, throat 0.65 m, exit 0.96 m at the 1 m reference scale; area ratio A⁠<sub>in</sub>⁠/⁠A⁠<sub>throat</sub> ≈ 1.61). Flow accelerates through the converging section to maximum velocity and minimum pressure at the throat, then diffuses in the diverging section. CL⁠/⁠CD⁠/⁠L⁠/⁠D are <b>not applicable</b> to internal flow and are replaced by throat velocity ratio, throat Cp, pressure ratio and area ratio. The solver is <b>subsonic and weakly compressible</b>: no choking, shocks or supersonic expansion are represented. Angle of attack does not apply.</p></div></details>
+    </div>
+
+    <label class="lab" for="aoa">Angle of attack α</label>
+    <div class="sliderrow"><input type="range" id="aoa" min="-10" max="20" step="0.5" value="6"><span class="val" id="aoaVal">6.0°</span></div>
+    <div class="ticks"><span>−10°</span><span>0°</span><span>+10°</span><span>+20°</span></div>
+    <div class="presetrow" id="aoaPresets" aria-label="Angle of attack presets"></div>
+
+    <label class="lab">Fluid</label>
+    <div class="seg full" id="fluidSeg">
+      <button data-f="air" class="on">Air — wind tunnel</button>
+      <button data-f="water">Water — hydrofoil</button>
+    </div>
+    <div class="fluidnote" aria-label="Air versus water">
+      <table class="proptable"><caption>Air and water properties at 20 °C</caption><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"></colgroup>
+        <thead><tr><th scope="col">Property</th><th scope="col">Air</th><th scope="col">Water</th><th scope="col">Unit</th></tr></thead>
+        <tbody>
+          <tr><td>Density ρ</td><td class="num">1.204</td><td class="num">998</td><td>kg⁠/⁠m³</td></tr>
+          <tr><td>Viscosity ν</td><td class="num">1.516×10⁠<sup>−5</sup></td><td class="num">1.004×10⁠<sup>−6</sup></td><td>m²⁠/⁠s</td></tr>
+          <tr><td>Speed range</td><td class="num">5–⁠80</td><td class="num">1–⁠20</td><td>m⁠/⁠s</td></tr>
+        </tbody>
+      </table>
+      <details class="smallacc"><summary>Air and water — principal differences</summary><div class="subaccbody"><p class="ctxnote">At <b>equal speed and chord</b>, water produces an approximately <b>15-fold higher physical Reynolds number</b> (kinematic viscosity approximately 15 times smaller) and approximately <b>830 times the dynamic pressure</b> q = ½ρV²; lift per unit span therefore scales with the density ratio. Selection of a fluid resets speed to the corresponding default (30 m⁠/⁠s in air, 5 m⁠/⁠s in water), so the change in the displayed force is correspondingly smaller. The solver formulation is identical for both fluids: lattice Reynolds number is log-mapped and clamped to ≈900–⁠2,000, the contour regime is comparable, and the principal differences appear in the <b>Reynolds-number and lift-per-span readouts</b>. <b>Cavitation is not modelled</b> in water.</p></div></details>
+    </div>
+
+    <label class="lab" for="speed" id="speedLab">Wind speed</label>
+    <div class="sliderrow"><input type="range" id="speed" min="5" max="80" step="1" value="30"><span class="val" id="speedVal">30 m⁠/⁠s</span></div>
+    <div class="ticks"><span id="spLo">5</span><span id="spHi">80 m⁠/⁠s</span></div>
+    <div class="presetrow" id="speedPresets" aria-label="Speed presets"></div>
+
+    <label class="lab">Overlays &amp; quality</label>
+    <label class="check"><input type="checkbox" id="streamChk" checked> Streamlines</label>
+    <label class="check"><input type="checkbox" id="smokeChk"> Smoke tracers</label>
+    <select id="quality" aria-label="Solver quality">
+      <option value="10">Quality: Balanced (smoothest)</option>
+      <option value="16" selected>Quality: High</option>
+      <option value="26">Quality: Max (fastest settling)</option>
+    </select>
+    <div class="smallnote" id="qualityNote">
+      <table class="proptable"><caption>Effect of the quality setting</caption><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"></colgroup>
+        <thead><tr><th scope="col">Setting</th><th scope="col">Budget</th><th scope="col">FPS</th><th scope="col">Steps⁠/⁠s</th></tr></thead>
+        <tbody>
+          <tr><td>Balanced</td><td class="num">10 ms</td><td>smoothest</td><td>lowest</td></tr>
+          <tr><td>High</td><td class="num">16 ms</td><td>mid</td><td>mid</td></tr>
+          <tr><td>Max</td><td class="num">26 ms</td><td>lowest</td><td>highest</td></tr>
+        </tbody>
+      </table>
+      <details class="smallacc"><summary>Quality setting — effect on frame rate and settling</summary><div class="subaccbody"><p class="ctxnote">The setting controls <b>only the solver time budget per frame</b> (cap 80 steps⁠/⁠frame). Grid resolution (480 × 312), physics, contour, streamline and smoke resolution are identical at every setting, and <b>settled coefficients are the same</b>; a higher setting executes more solver steps per second, so settling and coefficient averaging complete sooner in wall-clock time at the cost of frame rate. Balanced provides the smoothest frame rate with correspondingly slower settling. On slower hardware, Balanced and High may perform identically where a single solver step already fills both budgets. The header readout indicates the frame rate and steps per second at the selected setting.</p></div></details>
+    </div>
+
+  </aside>
+</div>
+
+    <section class="card flowcard" aria-label="Flow states explained">
+      <div class="dimline">Drawing · Flow states</div><h2>Flow states — measured classification</h2>
+      <p>The flow-state readout is a <b style="color:var(--acc2)">measured classification</b>, not a label assigned from the angle setting. For aerofoils, the principal measure is the <b style="color:var(--acc2)">reverse-flow fraction</b>: the proportion of cells in the aft and near-wake region of the time-smoothed velocity field in which the streamwise velocity is negative (u⁠<sub>x</sub> &lt; 0). The secondary measure is the <b style="color:var(--acc2)">peak-to-peak CL variation</b> (ΔCL⁠<sub>p-p</sub>) over the recent coefficient history, sampled every 20 solver steps. Thresholds are applied in the order separated, pre-stall, unsteady, mostly attached, attached. Calibration points include a clean NACA 0012 at α = 0° (reverse-flow fraction ≈ 0.00), the same section at α = 6° (≈ 0.00, attached), and a slat+flap section at α = 12° (≈ 0.05, pre-stall).</p>
+      <div class="flowgrid">
+        <details class="flowitem good" open><summary>Attached flow</summary><div class="flowbody"><p>The boundary layer follows the surface to the trailing edge with no significant reversed flow; the wake is thin, lift varies steadily with α, and drag remains comparatively low. Typical of clean and high-lift sections at low incidence.</p><span class="crit">Criterion: reverse-flow fraction ≤ 1.5%, ΔCL⁠<sub>p-p</sub> ≤ 0.16, |α| &lt; 11°.</span></div></details>
+        <details class="flowitem lime"><summary>Mostly attached</summary><div class="flowbody"><p>Attachment is retained over most of the chord, with a small region of trailing-edge separation. Lift production remains effective; the dark low-velocity layer over the aft surface is the separated zone, and its extent grows with α at lattice Reynolds number.</p><span class="crit">Criterion: reverse-flow fraction &gt; 1.5% and ≤ 4%, without unsteady or pre-stall triggers.</span></div></details>
+        <details class="flowitem amber"><summary>Unsteady</summary><div class="flowbody"><p>The force coefficients oscillate appreciably with time, indicating an unsteady wake or intermittent separation and reattachment, although the mean reverse-flow region remains limited. Mean coefficients remain reportable; the std-dev readout increases.</p><span class="crit">Criterion: ΔCL⁠<sub>p-p</sub> &gt; 0.16, without pre-stall or separated triggers.</span></div></details>
+        <details class="flowitem amber"><summary>Pre-stall</summary><div class="flowbody"><p>Separation has spread forward over a substantial portion of the suction surface, or the section operates at high incidence approaching stall. The lift-curve slope decreases, drag rises, and the separated shear layer stands clear of the aft surface and flap.</p><span class="crit">Criterion: reverse-flow fraction &gt; 4%, or |α| ≥ 11°, or ΔCL⁠<sub>p-p</sub> &gt; 0.30.</span></div></details>
+        <details class="flowitem red"><summary>Separated</summary><div class="flowbody"><p>Large-scale separation dominates the suction surface — the stalled and post-stall regime, reported under this single measured label. Lift saturates or falls, drag is high, the wake is broad and recirculating, and coefficients fluctuate strongly. At lattice Re ≈ 10³ this state develops at lower α than at flight Reynolds number.</p><span class="crit">Criterion: reverse-flow fraction &gt; 8%, or |α| ≥ 16°, or ΔCL⁠<sub>p-p</sub> &gt; 0.55.</span></div></details>
+        <details class="flowitem cyan"><summary>Vortex shedding</summary><div class="flowbody"><p>Bluff-body flow: vortices are shed alternately from either side, forming a Kármán vortex street with oscillating lift. Applies to the cylinder and to the face-on flat plate; the readout shows <b>developing</b> during the initial transient.</p><span class="crit">Criterion: cylinder, or flat plate face-on, after 400 solver steps (developing before that).</span></div></details>
+        <details class="flowitem good"><summary>Attached diffusion (nozzle)</summary><div class="flowbody"><p>Internal-flow state for the converging–diverging nozzle: flow accelerates to the throat, then decelerates through the diverging section while remaining attached to the walls, with static pressure recovering downstream of the throat minimum.</p><span class="crit">Criterion: reverse-flow fraction in the diverging section ≤ 2%.</span></div></details>
+        <details class="flowitem red"><summary>Diffuser separation (nozzle)</summary><div class="flowbody"><p>The adverse pressure gradient in the diverging section separates the wall boundary layer; a recirculating region forms along the diffuser wall, pressure recovery is reduced, and the exit flow is non-uniform.</p><span class="crit">Criterion: reverse-flow fraction in the diverging section &gt; 2%.</span></div></details>
+      </div>
+    </section>
+
+    <section class="card phenomcard" aria-label="Key flow phenomena">
+      <div class="dimline">Drawing · Key flow phenomena</div><h2>Key flow phenomena</h2>
+      <p>The principal flow phenomena represented in the test section are summarised below. Each entry states the phenomenon, the form in which it appears in the WinTun views and readouts, and its physical cause.</p>
+      <div class="phenomgrid">
+        <details class="phenom" open><summary>Boundary layer</summary><div class="phenombody"><p><b>What it is.</b> The thin region adjacent to a surface in which viscosity retards the flow from zero velocity at the wall (the no-slip condition) to the local external velocity. Skin friction and the velocity deficit carried into the wake originate in this layer.</p><p><b>In WinTun.</b> The dark and teal near-surface bands in the velocity view, and the concentrated vorticity adjacent to the surface in the vorticity view. The layer is thick at lattice Reynolds number of order 10³.</p><p><b>Physical cause.</b> Viscous diffusion of momentum away from the wall; the layer grows downstream as more fluid is retarded.</p></div></details>
+        <details class="phenom"><summary>Separation</summary><div class="phenombody"><p><b>What it is.</b> Detachment of the boundary layer from the surface, with reversed flow adjacent to the wall downstream of the separation point. The external flow is displaced away from the surface by the separated zone.</p><p><b>In WinTun.</b> The deep-blue layer over the aft upper surface at high α, quantified by the reverse-flow fraction in the flow-state readout.</p><p><b>Physical cause.</b> An adverse pressure gradient decelerates the already slow near-wall fluid until it stagnates and reverses.</p></div></details>
+        <details class="phenom"><summary>Stall</summary><div class="phenombody"><p><b>What it is.</b> The condition beyond maximum lift at which separation spreads over a large portion of the suction surface. Lift saturates or falls while drag rises sharply, and the wake becomes broad and unsteady.</p><p><b>In WinTun.</b> The separated flow state, the flattening or fall of the CL series and the steep rise of CD in the polar at high α.</p><p><b>Physical cause.</b> Progressive forward movement of the separation point as incidence increases, until suction over the aft chord is lost.</p><p><b>Speed and zero speed.</b> Stall is separation beyond a critical angle of attack at a given Reynolds number, not a consequence of low speed alone. At <span class="nb"><i>U</i><sub>∞</sub> = 0</span> there is no flow and <span class="nb">Re = 0</span>; lift and drag are zero, CL and CD are undefined (<span class="nb">0/0</span>, since dynamic pressure is zero), and stall is likewise undefined rather than present. At fixed α, reducing speed lowers Re, thickens the boundary layer, promotes earlier separation, generally reduces <span class="nb">C<sub>L,max</sub></span> and the stall angle, and raises CD; at very low Re, viscous effects dominate and lift loss is gradual, with no sharp stall break.</p></div></details>
+        <details class="phenom"><summary>Recirculation zone</summary><div class="phenombody"><p><b>What it is.</b> A region of closed or reversed streamlines in which fluid circulates rather than passing downstream, bounded by a shear layer across which momentum is exchanged with the external flow.</p><p><b>In WinTun.</b> The blue wake behind a stalled section, the region behind the cylinder and face-on plate, and separated diffuser flow in the nozzle; smoke tracers loop within the zone.</p><p><b>Physical cause.</b> Separation from a surface or bluff body, with the shear layer entraining fluid and sustaining the reversed motion.</p></div></details>
+        <details class="phenom"><summary>Slot-jet acceleration</summary><div class="phenombody"><p><b>What it is.</b> High-speed flow through the gap between a slat or flap and the main element. The jet re-energises the boundary layer on the downstream element, delaying separation and raising maximum lift; the slat also reduces the suction peak on the main element.</p><p><b>In WinTun.</b> The bright yellow and orange jets issuing from the slat and flap slots in the slat, flap and slat+flap configurations, directed along the downstream surface.</p><p><b>Physical cause.</b> The pressure difference between the lower and upper surfaces of each element drives flow through the converging slot.</p></div></details>
+        <details class="phenom"><summary>Stagnation point</summary><div class="phenombody"><p><b>What it is.</b> The point at which the flow divides around a body and the local velocity is zero. Static pressure there attains its maximum, with Cp ≈ +1 in incompressible flow.</p><p><b>In WinTun.</b> The deep indigo spot at the leading edge in the velocity view and the corresponding red maximum in the pressure view; on the cylinder it sits at the front of the body.</p><p><b>Physical cause.</b> Conversion of kinetic energy to pressure energy as the stream decelerates against the body, in accordance with Bernoulli&rsquo;s equation.</p></div></details>
+        <details class="phenom"><summary>Suction peak</summary><div class="phenombody"><p><b>What it is.</b> The minimum-pressure, maximum-velocity point on the suction surface, normally close to the leading edge. Its magnitude grows with incidence and camber and governs the adverse gradient that follows.</p><p><b>In WinTun.</b> The orange and red acceleration band above the leading edge in the velocity view and the deep-blue minimum in the pressure view.</p><p><b>Physical cause.</b> Acceleration of the flow around the curved leading edge, required by continuity and the circulation around the section.</p></div></details>
+        <details class="phenom"><summary>Adverse pressure gradient</summary><div class="phenombody"><p><b>What it is.</b> A streamwise increase in static pressure, d<i>p</i>⁠/⁠d<i>x</i> &gt; 0, which decelerates the flow. It is the principal cause of boundary-layer separation when sustained over a sufficient distance.</p><p><b>In WinTun.</b> The pressure recovery over the aft upper surface downstream of the suction peak, and the rising pressure through the diverging section of the nozzle.</p><p><b>Physical cause.</b> Pressure recovery toward freestream values aft of the suction peak, or area increase in a diffuser.</p></div></details>
+        <details class="phenom"><summary>Wake deficit</summary><div class="phenombody"><p><b>What it is.</b> The reduction in velocity downstream of a body relative to the freestream. The momentum deficit in the wake is directly related to drag, which is the basis of wake-survey drag measurement.</p><p><b>In WinTun.</b> The blue band trailing from the trailing edge, widening and deepening as separation develops; smoke tracers slow and spread within it.</p><p><b>Physical cause.</b> Momentum extracted from the flow by skin friction and, where separation occurs, by pressure (form) drag.</p></div></details>
+        <details class="phenom"><summary>Downwash</summary><div class="phenombody"><p><b>What it is.</b> The downward deflection of the flow behind a lifting section, equal and opposite in sign for a downforce-producing wing. The associated induced velocity reduces the effective incidence at the section.</p><p><b>In WinTun.</b> The downward inclination of streamlines and smoke behind a lifting aerofoil, reversed behind the F1 rear wing.</p><p><b>Physical cause.</b> The bound circulation and trailing vortex system required to generate lift, by conservation of momentum.</p></div></details>
+        <details class="phenom"><summary>Vortex shedding</summary><div class="phenombody"><p><b>What it is.</b> The alternating roll-up and release of vortices from either side of a bluff body, forming a Kármán vortex street and producing oscillating lift at a characteristic Strouhal frequency.</p><p><b>In WinTun.</b> The cylinder and face-on flat-plate cases, most clearly in the vorticity view as alternating regions of opposite sign; the flow state reads vortex shedding.</p><p><b>Physical cause.</b> Instability of the separated shear layers on either side of the body, which interact across the near wake.</p></div></details>
+        <details class="phenom"><summary>Circulation and lift generation</summary><div class="phenombody"><p><b>What it is.</b> Lift per unit span is given by the Kutta–Joukowski relation <i>L</i>′ = ρ<i>U</i>Γ, where Γ is the circulation around the section. Camber and incidence establish circulation such that flow leaves the sharp trailing edge smoothly (the Kutta condition), producing faster flow and lower pressure above the section.</p><p><b>In WinTun.</b> The velocity asymmetry between the upper and lower surfaces, the pressure difference between them, and positive CL at α = 0° for cambered sections.</p><p><b>Physical cause.</b> The combined effect of camber, incidence and the Kutta condition at the trailing edge; no equal-transit-time assumption is involved.</p></div></details>
+        <details class="phenom"><summary>Blockage</summary><div class="phenombody"><p><b>What it is.</b> The constraint imposed by finite test-section boundaries, which accelerates flow around the body and its wake relative to unbounded flow and raises measured forces and pressure differences.</p><p><b>In WinTun.</b> Most pronounced for the face-on flat plate, whose height is ≈31% of the section height and whose CD is raised well above the isolated-plate value; residual confinement affects all cases in the 5<i>c</i> × 3.25<i>c</i> domain.</p><p><b>Physical cause.</b> Continuity: the streamtube available to the flow is restricted by the boundaries, so velocity around the body must increase.</p></div></details>
+        <details class="phenom"><summary>Nozzle throat acceleration and diffuser separation</summary><div class="phenombody"><p><b>What it is.</b> Flow accelerates through the converging section to maximum velocity and minimum pressure at the throat, then decelerates in the diverging section with pressure recovery. If the diffuser adverse gradient is too strong, the wall boundary layer separates and recovery is lost.</p><p><b>In WinTun.</b> The nozzle case: the measured throat velocity ratio against the area ratio of ≈1.61, the throat Cp minimum, and the attached diffusion or diffuser separation flow state.</p><p><b>Physical cause.</b> Continuity through the changing area, Eq. (14a); separation follows from the adverse pressure gradient in the diverging section. The formulation is subsonic, so choking and shocks do not occur.</p></div></details>
+        <details class="phenom"><summary>DRS drag reduction</summary><div class="phenombody"><p><b>What it is.</b> Opening the drag reduction system rotates the F1 flap element about a pivot near its trailing edge past alignment with the flow to a slightly nose-up attitude: the leading edge rises well clear of the main element, the slot gap between the elements opens fully, and the effective camber and incidence of the wing fall. Closing lowers the leading edge and closes the slot. Downforce and drag both fall, trading cornering load for straight-line speed.</p><p><b>In WinTun.</b> The F1 rear wing with DRS open: CL and CD both reduce in magnitude relative to the closed state, and the separated region over the flap contracts.</p><p><b>Physical cause.</b> Reduced circulation of the multi-element wing as the flap deflection is removed, weakening the suction over the elements.</p></div></details>
+      </div>
+    </section>
+
+<section class="card refcard" aria-label="Reference cases">
+      <div class="dimline">Drawing · Reference cases</div><h2>Reference cases</h2>
+      <details class="acc"><summary>Expected behaviour by case</summary><div class="accbody"><p>The symmetrical NACA 0012 at α = 0° produces CL ≈ 0; CL increases with α at a slope below the thin-aerofoil value of ≈0.11⁠/⁠degree, consistent with lattice Re ≈ 10³, and stall develops at high α. The cylinder case exhibits an alternating Kármán vortex street. The cambered NACA 4412 produces positive lift at α = 0°, whereas the F1 wing produces downforce (negative CL) at its α = 0° reference condition, reduced in magnitude with DRS open. The face-on flat plate exhibits bluff-body shedding with CD substantially raised by section blockage, and the nozzle exhibits throat acceleration with a corresponding pressure minimum.</p></div></details>
+    </section>
+
+<section class="card about">
+  <div class="dimline">Sheet 02 · Method</div>
+  <h2>How WinTun works</h2>
+  <p>The solver formulation, governing equations and stated limitations are set out below, organised by topic. The method summary is expanded by default; equation groups and individual limitations expand separately.</p>
+  <details class="acc" open><summary>Method — solver, bodies, forces and recording</summary><div class="accbody"><details class="subacc"><summary><span><span class="no">01</span> Live solver, not an animation</span></summary><div class="subaccbody"><p>The flow field is computed at every frame on a 480 × 312 grid (chord = 96 cells, section 5c × 3.25c) with the <b>lattice-Boltzmann method</b> — D2Q9 lattice, two-relaxation-time (TRT) collision, Smagorinsky LES eddy viscosity (C⁠<sub>s</sub> = 0.10) plus a <b>Prandtl mixing-length</b> eddy viscosity near the wall, ν⁠<sub>t</sub> = (κy)²|S| with κ = 0.20.</p></div></details><details class="subacc"><summary><span><span class="no">02</span> Collide &amp; stream</span></summary><div class="subaccbody"><p>Each cell holds nine particle distributions <i>f⁠<sub>i</sub></i>. They relax toward equilibrium <i>f⁠<sub>i</sub></i>⁠<sup>eq</sup>(ρ, <b>u</b>), then stream to neighbours — Eqs. (1)–(5) below. Density, momentum and pressure are moments of the distributions, not separate variables.</p></div></details><details class="subacc"><summary><span><span class="no">03</span> Speed sets Reynolds number</span></summary><div class="subaccbody"><p>Lattice velocity is fixed at U = 0.09 (Mach ≈ 0.16, incompressible); the speed slider changes viscosity τ so lattice Re follows physical Re on a log scale, clamped to ≈900–⁠2,000 for stability. Dimensional speed still sets the physical Re readout and lift⁠/⁠drag per span. Because lattice velocity is fixed, two display quantities are scaled by the selected physical speed: smoke tracers are advected at a display rate proportional to selected speed (relative to 30 m⁠/⁠s in air and 5 m⁠/⁠s in water), substepped so tracers follow the field around the body at high speed, and the optional <b>absolute</b> velocity scale plots dimensional speed on a fixed 0–⁠90 m⁠/⁠s (air) or 0–⁠25 m⁠/⁠s (water) scale. The default relative scale (0–⁠1.6 U⁠<sub>∞</sub>) and the Cp scale are normalised quantities and are therefore unchanged in form when speed changes; only the Reynolds-number-dependent flow pattern changes. Solver physics is unaffected by either display scaling. Speed alone does not define the flow regime; Reynolds number does. For example, <span class="nb">6 m/s</span> in air at <span class="nb"><i>c</i> = 1 m</span> gives <span class="nb">Re ≈ 4.0×10<sup>5</sup></span>, whereas a reference field at the same nominal speed with glycerin-like viscosity and <span class="nb">Re ≈ 55</span> is viscous-dominated, with a much thicker low-velocity region and no sharp stall, and is not comparable with air at that speed. In WinTun, selected speed maps to the clamped lattice Reynolds number, so the relative contour changes only modestly with speed, while the absolute contour darkens toward the zero-speed colour as speed is reduced. Zero speed itself lies outside the speed range: at <span class="nb"><i>U</i><sub>∞</sub> = 0</span>, <span class="nb">Re = 0</span>, lift and drag vanish, and CL and CD are undefined.</p></div></details><details class="subacc"><summary><span><span class="no">04</span> Bodies &amp; rigging</span></summary><div class="subaccbody"><p>NACA 4-digit geometry from the standard camber⁠/⁠thickness equations, pitched about the quarter-chord. Slat (0.16c, 25° droop, gap 0.021c) and flap (0.30c, 20° down, gap 0.028c) follow the Balaji et al. (2006) takeoff reference, with real open slots. Also: F1 inverted wing with animated DRS flap (α = 0° reference condition, design incidence in the geometry), cylinder, flat plate in edge-on and face-on orientations, and a converging–diverging nozzle as an internal-flow test section (area ratio ≈1.61, subsonic only).</p></div></details><details class="subacc"><summary><span><span class="no">05</span> No-slip by bounce-back</span></summary><div class="subaccbody"><p>Populations streaming into the body reflect back, enforcing no-slip. Inlet: Zou–He velocity (clean laminar inflow). Outlet: Zou–He pressure (ρ = 1), so Cp = 0 is true freestream. Absorbing sponge layers on all four boundaries stop acoustic waves reflecting as pressure arcs.</p></div></details><details class="subacc"><summary><span><span class="no">06</span> Clean start, fast transitions</span></summary><div class="subaccbody"><p>Flow initialises from uniform stream + bound vortex (Γ = C⁠<sub>L</sub>Uc⁠/⁠2) with velocity faded to zero at the surface, so there is no impulsive-start pulse. Pitch reaches target α in ≈0.6 s; cells freed by the moving body are neighbour-refilled. For bluff bodies (cylinder, face-on plate) the initial field carries a small transverse wake perturbation: an exactly symmetric start would otherwise preserve a non-shedding symmetric wake in a deterministic solver, whereas the perturbed start develops alternating vortex shedding.</p></div></details><details class="subacc"><summary><span><span class="no">07</span> Forces by momentum exchange</span></summary><div class="subaccbody"><p>Summing the momentum exchanged at every bounce-back link gives lift and drag — Eqs. (8)–(9) below — non-dimensionalised without a calibration factor; the sign of CD is retained.</p></div></details><details class="subacc"><summary><span><span class="no">08</span> Averaging and recording</span></summary><div class="subaccbody"><p>Following any parameter change, the first 60 steps are discarded; CL⁠/⁠CD are then reported as a labelled provisional average (≈600-step window, mean ± standard deviation), and a polar point is recorded only after 900 settling steps and a further 600-step settled average. Recorded points are keyed to the full test condition (body, configuration including DRS state and plate orientation, fluid, speed), so datasets at different speeds or configurations are never merged; the chart header states the active condition, and the graph controls clear either the active condition alone (Reset graph) or every stored dataset (Clear all datasets). Contours are time-smoothed on <b>fixed colour scales</b> (relative speed 0–⁠1.6 U⁠<sub>∞</sub> or absolute speed 0–⁠90 m⁠/⁠s in air and 0–⁠25 m⁠/⁠s in water, Cp −1.8…+1.2, vorticity −15…+15) that never auto-rescale; the legend states the active velocity mode and scale.</p></div></details><details class="subacc"><summary><span><span class="no">09</span> Controls &amp; exports</span></summary><div class="subaccbody"><p>Body, configuration, DRS state, plate orientation, α and speed (sliders or preset buttons), air⁠/⁠water, streamlines, smoke tracers, quality. The chart records <b>CL, CD and L⁠/⁠D against α</b> on a common plot; PNG snapshot and polar CSV export are provided.</p></div></details><details class="subacc"><summary><span><span class="no">10</span> Credits &amp; method sources</span></summary><div class="subaccbody"><p>Physics, specification &amp; validation: <b>Darshit Shetty</b>; implementation AI-assisted. Numerical techniques (surface-faded initialisation, neighbour refill, display filtering, τ stability floor) adopted from Srikaran (2026), <i>AERO·TUNNEL</i> methods note, implemented independently. High-lift rigging: Balaji et al. (2006). Reporting discipline (mean ± std-dev, stated inlet, declared limits): Mishra et al. (2024), Watanabe et al. (2014).</p></div></details></div></details>
+  <details class="acc"><summary>Equations (1)–(14) — governing relations and closures</summary><div class="accbody"><p>Lattice units throughout the solver: Δ<i>x</i> = Δ<i>t</i> = 1 cell⁠/⁠step, lattice speed of sound <i>c⁠<sub>s</sub></i>⁠<sup>2</sup> = 1⁠/⁠3, fixed lattice freestream velocity <i>U</i>⁠<sub>lat</sub> = 0.09 (Mach ≈ 0.16). Physical quantities (speed <i>V</i> in m⁠/⁠s, chord <i>c</i> = 1 m) enter only through the Reynolds-number mapping, Eq. (7), and the dimensional readouts.</p><details class="subacc" open><summary>A · Lattice-Boltzmann core (D2Q9, TRT collision)</summary><div class="subaccbody"><div class="eqsheet"><div class="eqrow"><div class="eqbody"><i>f⁠<sub>i</sub></i>(<b>x</b> + <b>e</b>⁠<sub><i>i</i></sub>, <i>t</i> + 1) − <i>f⁠<sub>i</sub></i>(<b>x</b>, <i>t</i>) = −ω⁠<sup>+</sup>[<i>f⁠<sub>i</sub></i>⁠<sup>+</sup> − <i>f⁠<sub>i</sub></i>⁠<sup>eq,+</sup>] − ω⁠<sup>−</sup>[<i>f⁠<sub>i</sub></i>⁠<sup>−</sup> − <i>f⁠<sub>i</sub></i>⁠<sup>eq,−</sup>]</div><div class="eqno">(1)</div></div>
+    <div class="eqdef">Two-relaxation-time collision. Symmetric⁠/⁠antisymmetric parts <i>f⁠<sub>i</sub></i>⁠<sup>±</sup> = ½(<i>f⁠<sub>i</sub></i> ± <i>f</i>⁠<sub><i>ī</i></sub>), where <i>ī</i> is the direction opposite <i>i</i>. Rates: ω⁠<sup>+</sup> = 1⁠/⁠τ and ω⁠<sup>−</sup> = 1⁠/⁠[½ + (3⁠/⁠16)⁠/⁠(τ − ½)], i.e. the “magic” parameter (1⁠/⁠ω⁠<sup>+</sup> − ½)(1⁠/⁠ω⁠<sup>−</sup> − ½) = 3⁠/⁠16, which keeps bounce-back walls accurate at low viscosity.</div>
+    <div class="eqrow"><div class="eqbody"><i>f⁠<sub>i</sub></i>⁠<sup>eq</sup>(ρ, <b>u</b>) = <i>w⁠<sub>i</sub></i>ρ [ 1 + <span class="frac"><span><b>e</b>⁠<sub><i>i</i></sub>·<b>u</b></span><span><i>c⁠<sub>s</sub></i>⁠<sup>2</sup></span></span> + <span class="frac"><span>(<b>e</b>⁠<sub><i>i</i></sub>·<b>u</b>)⁠<sup>2</sup></span><span>2<i>c⁠<sub>s</sub></i>⁠<sup>4</sup></span></span> − <span class="frac"><span><b>u</b>·<b>u</b></span><span>2<i>c⁠<sub>s</sub></i>⁠<sup>2</sup></span></span> ]</div><div class="eqno">(2)</div></div>
+    <div class="eqdef">Equilibrium distribution. D2Q9 weights: <i>w</i>⁠<sub>0</sub> = 4⁠/⁠9 (rest), <i>w</i>⁠<sub>1–⁠4</sub> = 1⁠/⁠9 (axis), <i>w</i>⁠<sub>5–⁠8</sub> = 1⁠/⁠36 (diagonal); <b>e</b>⁠<sub><i>i</i></sub> are the nine lattice velocities.</div>
+    <div class="eqrow"><div class="eqbody">ρ = Σ⁠<sub><i>i</i>=0</sub>⁠<sup>8</sup> <i>f⁠<sub>i</sub></i>, &nbsp;&nbsp; ρ<b>u</b> = Σ⁠<sub><i>i</i>=0</sub>⁠<sup>8</sup> <i>f⁠<sub>i</sub></i><b>e</b>⁠<sub><i>i</i></sub></div><div class="eqno">(3)</div></div>
+    <div class="eqdef">Density and momentum are the zeroth and first moments of the distributions.</div>
+    <div class="eqrow"><div class="eqbody">ν⁠<sub>lat</sub> = <i>c⁠<sub>s</sub></i>⁠<sup>2</sup>(τ − ½) = <span class="frac"><span>τ − ½</span><span>3</span></span></div><div class="eqno">(4)</div></div>
+    <div class="eqdef">Lattice kinematic viscosity set by the relaxation time τ. τ → ½ gives ν → 0 (high Re) but loses stability, hence the τ floor in Eq. (7).</div>
+    <div class="eqrow"><div class="eqbody"><i>p</i> = <i>c⁠<sub>s</sub></i>⁠<sup>2</sup>ρ = ρ⁠/⁠3</div><div class="eqno">(5)</div></div>
+    <div class="eqdef">Equation of state of the lattice gas (weakly compressible; Mach ≈ 0.16 keeps density variations small).</div></div></div></details><details class="subacc"><summary>B · Pressure coefficient and Reynolds number</summary><div class="subaccbody"><div class="eqsheet"><div class="eqrow"><div class="eqbody"><i>C⁠<sub>p</sub></i> = <span class="frac"><span><i>p</i> − <i>p</i>⁠<sub>∞</sub></span><span>½ρ⁠<sub>∞</sub><i>U</i>⁠<sub>∞</sub>⁠<sup>2</sup></span></span> = <span class="frac"><span>(ρ − ρ⁠<sub>∞</sub>)⁠/⁠3</span><span>½ρ⁠<sub>∞</sub><i>U</i>⁠<sub>lat</sub>⁠<sup>2</sup></span></span> = <span class="frac"><span>ρ − 1</span><span>1.5 <i>U</i>⁠<sub>lat</sub>⁠<sup>2</sup></span></span>, &nbsp; ρ⁠<sub>∞</sub> = 1</div><div class="eqno">(6)</div></div>
+    <div class="eqdef">As implemented in lattice units (<i>U</i>⁠<sub>∞</sub> = <i>U</i>⁠<sub>lat</sub> = 0.09; the physical form uses <i>U</i>⁠<sub>∞</sub> = <i>V</i> and the selected fluid density, giving the same non-dimensional <i>C⁠<sub>p</sub></i>), with prescribed freestream density ρ⁠<sub>∞</sub> = 1 (pressure outlet + sponge boundaries anchor it), so <i>C⁠<sub>p</sub></i> = 0 is true freestream and stagnation <i>C⁠<sub>p</sub></i> ≈ +1. The colour scale is fixed at −1.8 … +1.2 because <i>C⁠<sub>p</sub></i> ≤ ~+1 by Bernoulli, <i>C⁠<sub>p</sub></i> = 1 − (<i>u</i>⁠/⁠<i>U</i>⁠<sub>∞</sub>)⁠<sup>2</sup>.</div>
+    <div class="eqrow"><div class="eqbody">Re = <span class="frac"><span><i>V c</i></span><span>ν⁠<sub>fluid</sub></span></span>, &nbsp;&nbsp; Re⁠<sub>lat</sub> = <span class="frac"><span><i>U</i>⁠<sub>lat</sub> <i>N</i>⁠<sub>ref</sub></span><span>ν⁠<sub>lat</sub></span></span></div><div class="eqno">(7a)</div></div>
+    <div class="eqrow"><div class="eqbody">Re⁠<sub>target</sub> = min{ 2000, &nbsp;max[ 900, &nbsp;900 + 1100(log⁠<sub>10</sub>Re − 5.52) ] }, &nbsp;&nbsp; τ⁠<sub>target</sub> = ½ + <span class="frac"><span>3<i>U</i>⁠<sub>lat</sub> · 96</span><span>Re⁠<sub>target</sub></span></span></div><div class="eqno">(7b)</div></div>
+    <div class="eqdef"><i>N</i>⁠<sub>ref</sub> = 96 cells (chord; 48 = cylinder diameter). Physical speed does not change <i>U</i>⁠<sub>lat</sub>; it is log-mapped to a lattice Re clamped to ≈900–⁠2,000 via τ, with a stability floor on τ at high incidence⁠/⁠bluff bodies (starred in the readout when active). τ is set with the 96-cell chord reference for every body; the lattice-Re readout uses <i>N</i>⁠<sub>ref</sub> (48 cells for the cylinder diameter, 62 cells for the nozzle throat height). Air and water contours are consequently similar in regime, while the physical Reynolds-number readouts differ by a factor of approximately 15 at equal speed.</div></div></div></details><details class="subacc"><summary>C · Forces and coefficients</summary><div class="subaccbody"><div class="eqsheet"><div class="eqrow"><div class="eqbody"><b>F</b> = Σ⁠<sub>bounce-back links</sub> 2<i>f⁠<sub>i</sub></i><b>e</b>⁠<sub><i>i</i></sub>, &nbsp;&nbsp; <i>D</i>′ = <i>F⁠<sub>x</sub></i>, &nbsp; <i>L</i>′ = −<i>F⁠<sub>y</sub></i></div><div class="eqno">(8)</div></div>
+    <div class="eqdef">Momentum-exchange force: each population <i>f⁠<sub>i</sub></i> streaming into the body along <b>e</b>⁠<sub><i>i</i></sub> reflects back, exchanging 2<i>f⁠<sub>i</sub></i><b>e</b>⁠<sub><i>i</i></sub>. Canvas <i>y</i> points down, hence lift <i>L</i>′ = −<i>F⁠<sub>y</sub></i>. Primes denote force per unit span (2D).</div>
+    <div class="eqrow"><div class="eqbody"><i>q</i>⁠<sub>∞</sub> = ½ρ⁠<sub>∞</sub><i>V</i>⁠<sup>2</sup>, &nbsp;&nbsp; <i>C⁠<sub>L</sub></i> = <span class="frac"><span><i>L</i>′</span><span><i>q</i>⁠<sub>∞</sub><i>c</i></span></span> = <span class="frac"><span>−<i>F⁠<sub>y</sub></i></span><span>(½ρ⁠<sub>∞</sub><i>U</i>⁠<sub>lat</sub>⁠<sup>2</sup>)<i>N</i>⁠<sub>ref</sub></span></span>, &nbsp;&nbsp; <i>C⁠<sub>D</sub></i> = <span class="frac"><span><i>D</i>′</span><span><i>q</i>⁠<sub>∞</sub><i>c</i></span></span> = <span class="frac"><span><i>F⁠<sub>x</sub></i></span><span>(½ρ⁠<sub>∞</sub><i>U</i>⁠<sub>lat</sub>⁠<sup>2</sup>)<i>N</i>⁠<sub>ref</sub></span></span>, &nbsp;&nbsp; <i>L</i>⁠/⁠<i>D</i> = <i>C⁠<sub>L</sub></i>⁠/⁠<i>C⁠<sub>D</sub></i></div><div class="eqno">(9)</div></div>
+    <div class="eqdef">No calibration factor. Dimensional lift per span shown in the readout is <i>L</i>′ = <i>C⁠<sub>L</sub> q</i>⁠<sub>∞</sub><i>c</i> with the selected fluid’s ρ⁠<sub>∞</sub> ; water, at approximately 830 times the density of air, therefore produces substantially larger forces at equal speed and <i>C⁠<sub>L</sub></i>.</div></div></div></details><details class="subacc"><summary>D · Eddy-viscosity closures (both disclosed, neither hidden)</summary><div class="subaccbody"><div class="eqsheet"><div class="eqrow"><div class="eqbody">ν⁠<sub><i>t</i>,S</sub> = (<i>C⁠<sub>s</sub></i>Δ)⁠<sup>2</sup>|<b>S</b>|, &nbsp; <i>C⁠<sub>s</sub></i> = 0.10, Δ = 1; &nbsp;&nbsp; τ⁠<sub>eff</sub> = min{ 0.75, &nbsp;½[ τ + √( τ⁠<sup>2</sup> + 18<i>C⁠<sub>s</sub></i>⁠<sup>2</sup>|Π⁠<sup>neq</sup>|⁠/⁠ρ ) ] }</div><div class="eqno">(10)</div></div>
+    <div class="eqdef">Smagorinsky LES, implemented through the non-equilibrium stress Π⁠<sup>neq</sup> with |Π⁠<sup>neq</sup>| = [2(Π⁠<sub><i>xx</i></sub>⁠<sup>2</sup> + Π⁠<sub><i>yy</i></sub>⁠<sup>2</sup> + 2Π⁠<sub><i>xy</i></sub>⁠<sup>2</sup>)]⁠<sup>1⁠/⁠2</sup> and strain estimate |<b>S</b>| ≈ |Π⁠<sup>neq</sup>|⁠/⁠(2ρ<i>c⁠<sub>s</sub></i>⁠<sup>2</sup>τ).</div>
+    <div class="eqrow"><div class="eqbody">ν⁠<sub><i>t</i>,ML</sub> = min{ 0.04, &nbsp;(κ<i>y⁠<sub>w</sub></i>)⁠<sup>2</sup> e⁠<sup>−<i>y⁠<sub>w</sub></i>⁠/⁠24</sup> |<b>S</b>| }, &nbsp; κ = 0.20; &nbsp;&nbsp; τ⁠<sub>wall</sub> = ½ + 3(ν⁠<sub>lat</sub> + ν⁠<sub><i>t</i>,ML</sub>)</div><div class="eqno">(11)</div></div>
+    <div class="eqdef">Prandtl mixing-length closure near the wall (<i>y⁠<sub>w</sub></i> = wall distance in cells, applied within 40 cells; the larger of τ⁠<sub>eff</sub>, τ⁠<sub>wall</sub> is used). It models the turbulent boundary-layer momentum transport present at flight Re ≈ 10⁠<sup>6</sup> but absent at lattice Re ≈ 10⁠<sup>3</sup> — without it, laminar separation suppresses cambered-section lift at α = 0° (Limitation L2). κ = 0.20 is a modelling choice and is stated explicitly.</div></div></div></details><details class="subacc"><summary>E · Displayed vorticity and high-lift rigging</summary><div class="subaccbody"><div class="eqsheet"><div class="eqrow"><div class="eqbody">ω = <span class="frac"><span>∂<i>v</i></span><span>∂<i>x</i></span></span> − <span class="frac"><span>∂<i>u</i></span><span>∂<i>y</i></span></span>, &nbsp;&nbsp; plotted as ω<i>c</i>⁠/⁠<i>U</i>⁠<sub>∞</sub> on a fixed −15 … +15 scale</div><div class="eqno">(12)</div></div>
+    <div class="eqdef">Central differences of the time-smoothed velocity field; display only, never fed back into the solver. Initialisation uses a bound vortex of circulation Γ = ½<i>C⁠<sub>L</sub>U c</i> (Kutta–Joukowski, <i>L</i>′ = ρ<i>U</i>Γ) — initial condition only, never a reported result.</div>
+    <div class="eqrow"><div class="eqbody">Slat: <i>c</i>⁠<sub>slat</sub> = 0.16<i>c</i>, δ⁠<sub>slat</sub> = −25°, <i>G⁠<sub>s</sub></i> = 0.021<i>c</i>, <i>O⁠<sub>s</sub></i> = 0.01<i>c</i>; &nbsp;&nbsp; Flap: <i>c</i>⁠<sub>flap</sub> = 0.30<i>c</i>, δ⁠<sub>flap</sub> = +20°, <i>G⁠<sub>f</sub></i> = 0.028<i>c</i>, <i>O⁠<sub>f</sub></i> = 0</div><div class="eqno">(13)</div></div>
+    <div class="eqdef">Balaji et al. (2006) takeoff rigging: δ = element deflection (slat drooped nose-down, flap deflected down), <i>G</i> = gap (minimum element-to-main-surface distance), <i>O</i> = overhang (slat trailing edge 0.01<i>c</i> ahead of the main leading edge; flap leading edge at the main trailing-edge station).</div></div></div></details><details class="subacc"><summary>F · Converging–diverging nozzle (internal flow)</summary><div class="subaccbody"><div class="eqsheet"><div class="eqrow"><div class="eqbody"><i>A</i>⁠<sub>in</sub><i>U</i>⁠<sub>in</sub> = <i>A⁠<sub>t</sub>U⁠<sub>t</sub></i> = <i>A</i>⁠<sub>exit</sub><i>U</i>⁠<sub>exit</sub>, &nbsp;&nbsp; <span class="frac"><span><i>U⁠<sub>t</sub></i></span><span><i>U</i>⁠<sub>in</sub></span></span> ≈ <span class="frac"><span><i>A</i>⁠<sub>in</sub></span><span><i>A⁠<sub>t</sub></i></span></span> = <span class="frac"><span><i>h</i>⁠<sub>in</sub></span><span><i>h⁠<sub>t</sub></i></span></span> ≈ 1.61</div><div class="eqno">(14a)</div></div>
+    <div class="eqdef">Incompressible continuity per unit span (<i>A</i> ∝ channel height <i>h</i>: inlet 100 cells, throat 62 cells, exit 92 cells). The displayed throat velocity ratio is measured from section-averaged solver velocity at the inlet and throat stations, not imposed from the area ratio; weak compressibility (lattice Mach ≈0.25 at the throat) causes a small departure from the incompressible value.</div>
+    <div class="eqrow"><div class="eqbody"><i>C⁠<sub>p,t</sub></i> − <i>C⁠<sub>p</sub></i>⁠<sub>,in</sub> ≈ 1 − (<i>U⁠<sub>t</sub></i>⁠/⁠<i>U</i>⁠<sub>in</sub>)⁠<sup>2</sup>, &nbsp;&nbsp; <span class="frac"><span><i>p⁠<sub>t</sub></i></span><span><i>p</i>⁠<sub>in</sub></span></span> = <span class="frac"><span>ρ⁠<sub><i>t</i></sub></span><span>ρ⁠<sub>in</sub></span></span></div><div class="eqno">(14b)</div></div>
+    <div class="eqdef">Bernoulli estimate for the throat-to-inlet pressure-coefficient difference, referenced to inlet static pressure (Eq. 6 gives each measured value from section-averaged density, referenced to freestream); the pressure ratio follows from <i>p</i> = ρ⁠/⁠3, Eq. (5). Subsonic diffusion only: choking, normal shocks and supersonic expansion are outside the formulation (Limitation L6).</div></div></div></details></div></details>
+  <details class="acc"><summary>Limitations L1–L7</summary><div class="accbody"><details class="subacc"><summary><span><span class="no">L1</span> Low lattice Reynolds number</span></summary><div class="subaccbody"><p>The solver operates at Re ≈ 10³–2×10³ rather than the physical value of order 10⁶ indicated in the readout; <b>CL, CD and L⁠/⁠D are therefore qualitative estimates</b> suitable for instruction and trend analysis, not engineering design data. L⁠/⁠D values of order 2–⁠4 are obtained under these conditions; values in the tens require turbulent flow at Re ≈ 10⁶.</p></div></details><details class="subacc"><summary><span><span class="no">L2</span> Separation and cambered-section lift</span></summary><div class="subaccbody"><p>In purely laminar flow at lattice Re ≈ 1,750, separation over the aft upper surface is sufficiently extensive that the cambered NACA 4415 at α = 0° produced CL ≈ −0.05 rather than positive lift. Geometry, rasterisation, boundary treatment and force sign were examined and excluded as causes; the deficit is attributable to <b>laminar separation suppressing camber circulation</b> (speed at 0.05c above x⁠/⁠c = 0.8 was 0.22 U⁠<sub>∞</sub>). The mixing-length closure represents turbulent boundary-layer transport at flight Reynolds number and restores positive cambered-section lift (4415 at α = 0°: CL ≈ +0.15, below the thin-aerofoil value of +0.44) with a thinner separated layer. At high α the flap and aft surface remain separated; that region represents genuine separation and is retained in the visualisation.</p></div></details><details class="subacc"><summary><span><span class="no">L3</span>2D, incompressible, clean inflow</span></summary><div class="subaccbody"><p>No three-dimensional stall (real separation turns 3D above α ≈ 12–⁠14°), no compressibility, no turbulence intensity — inlet choice alone can shift CL materially.</p></div></details><details class="subacc"><summary><span><span class="no">L4</span> Finite section ⁠/⁠ blockage</span></summary><div class="subaccbody"><p>5c × 3.25c domain with absorbing boundaries; residual confinement affects coefficients somewhat and a lifting body genuinely induces Cp ≈ −0.25⁠/⁠+0.2 a chord above⁠/⁠below at high lift. No tunnel corrections applied; the face-on flat plate (height ≈31% of section height) is the most blockage-affected case and its CD is correspondingly raised above the isolated-plate value.</p></div></details><details class="subacc"><summary><span><span class="no">L5</span> Water mode:</span></summary><div class="subaccbody"><p>hydrofoil forces only — <b>cavitation is not modelled</b>, no free surface.</p></div></details><details class="subacc"><summary><span><span class="no">L6</span> Nozzle scope</span></summary><div class="subaccbody"><p>The converging–diverging nozzle operates in the <b>subsonic, weakly compressible</b> regime of the lattice formulation (throat lattice Mach ≈0.25). <b>Choking, shocks and supersonic expansion are not represented</b>; throat acceleration, pressure minimum and diverging-section diffusion (including possible diffuser separation) are the represented phenomena. CL⁠/⁠CD⁠/⁠L⁠/⁠D are not applicable and are replaced by measured throat quantities.</p></div></details><details class="subacc"><summary><span><span class="no">L7</span> Validation in progress</span></summary><div class="subaccbody"><p>Trend checks pass (symmetric foil CL ≈ 0 at α = 0°, cambered foil lifts at α = 0° with negative zero-lift angle, stall, cylinder shedding); quantitative comparison against reference polars at matched Reynolds number remains outstanding.</p></div></details></div></details>
+</section>
+
+<footer>
+  <span>WinTun — physics, specification &amp; validation by <b>Darshit Shetty</b>; implementation AI-assisted. Educational simulator, not for engineering design.</span>
+  <a href="https://github.com/darshitshetty29-lgtm" target="_blank" rel="noopener">github.com⁠/⁠darshitshetty29-lgtm</a>
+</footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+/* ============ Lattice-Boltzmann D2Q9 / TRT solver ============ */
+var NX=480, NY=312, N=NX*NY; // solver section 5c long x 3.25c tall, chord=96 cells (150k cells). Raised from 80 cells/chord (400x260) after settled profile probes showed the 80-cell grid exaggerated upper-surface separation: slat/flap slot gaps were only 1.7/2.2 cells wide and the laminar boundary layer under-resolved, giving a thick dark low-velocity layer over the aft foil (4415 slat+flap alpha=11: speed 0.05c above the surface at x/c=0.5 was 0.03 Uinf, flap reverse-flow fraction 0.42, CL 1.61). At 96 cells (gaps 2.0/2.7 cells, lattice Re ~2,000 at 50 m/s instead of ~1,712 because the tau stability floor no longer caps it) the same case gives CL 1.78, flap reverse fraction ~0.3, slot jets 1.40/1.38 Uinf and the shear layer sits much closer to the surface (0.57 Uinf at 0.1c above x/c=0.5 vs 0.29 before). 112 cells/chord was tested and gave no further gain for ~2x the cells of the 80-cell grid, so 96 is the resolution/performance sweet spot; cost is ~1.44x cells, so solver steps/s drops by roughly a third versus the 80-cell grid at the same quality budget. A previous 784x560 section was so expensive in the browser that only a few solver steps ran per frame, so the flow the user saw was almost always the impulsive-start transient: acoustic density waves (Cp amplifies them ~6x versus velocity) reflecting around the section as orange arcs/plumes. This section is half the cells, and with the absorbing sponge boundaries + potential-flow initialisation below the transient is small and decays quickly. The DISPLAY crops tighter still (see VX0..VY1) so the body fills the frame.
+var ex=[0,1,0,-1,0,1,-1,-1,1], ey=[0,0,1,0,-1,1,1,-1,-1];
+var opp=[0,3,4,1,2,7,8,5,6];
+var mirror=[0,1,4,3,2,8,7,6,5]; // specular reflection in y (slip walls)
+var w=[4/9,1/9,1/9,1/9,1/9,1/36,1/36,1/36,1/36];
+var f=new Float32Array(N*9), f2=new Float32Array(N*9);
+var solid=new Uint8Array(N);
+/* cellType: 0 solid, 1 fluid touching solid or domain edge (checked
+   streaming), 2 interior fluid with no solid neighbour (fast streaming).
+   Rebuilt whenever the body is rasterised. */
+var cellType=new Uint8Array(N);
+/* Freestream-equilibrium factors for the sponge layers (U is fixed):
+   feq_i(rho,U,0) = SP_EQ[i]*rho. */
+var SP_EQ=[0,1,2,3,4,5,6,7,8].map(function(i){
+  var eu=[0,1,0,-1,0,1,-1,-1,1][i]*0.09;
+  return [4/9,1/9,1/9,1/9,1/9,1/36,1/36,1/36,1/36][i]*(1-1.5*0.09*0.09+3*eu+4.5*eu*eu);
+});
+var uxA=new Float32Array(N), uyA=new Float32Array(N), rhoA=new Float32Array(N);
+/* TRT collision: symmetric relaxation sets viscosity nu=(TAU-1/2)/3;
+   antisymmetric rate from the "magic" Lambda=3/16, which keeps bounce-back
+   walls accurate and the solver stable at lower viscosity than BGK. */
+/* Lattice velocity is FIXED at U=0.09 (Mach = U/c_s ≈ 0.16) for every
+   physical speed. Mapping the speed slider onto lattice velocity made
+   high speed compressible/noisy (Mach 0.18, lattice Re 1512 at 80 m/s:
+   instantaneous CL std-dev 0.45) and low speed weak-signal. Instead the
+   physical speed sets the lattice Reynolds number through viscosity:
+   tau is chosen per speed (see applySpeed) and drifted toward its target
+   gradually so a slider change never shocks the flow. */
+var U=0.09;                  // fixed lattice freestream velocity (low Mach)
+var TAU=0.525, TAU_TARGET=0.525;
+var NU_LAT=(TAU-0.5)/3;
+var RHO_REF=1;               // prescribed freestream density: pressure outlet + sponge boundaries anchor rho=1, so Cp=(rho-1)/(1.5*U^2) is referenced to the true p_inf (p=c_s^2*rho, q=0.5*U^2).
+/* Absorbing sponge layers on ALL FOUR boundaries. In each band the
+   distributions are relaxed toward freestream equilibrium at the
+   PRESCRIBED density rho=1 (not the local density — relaxing toward
+   feq(local rho, U) damps velocity wiggles but lets density/acoustic
+   waves pass untouched, which was a root cause of the persistent
+   orange pressure arcs). Strength ramps quadratically from 0 at the
+   inner edge of each band to sigma_max at the boundary, so an outgoing
+   wave is attenuated by roughly exp(-integral(sigma dx)/c_s) before it
+   can reflect: ~e^-4 at the outlet, ~e^-2.5 top/bottom. The bands sit
+   well away from the body (inlet band ends 1.5c ahead of the leading
+   edge, top/bottom bands start ~1.6c from the chord line, outlet band
+   starts ~2.3c behind the trailing edge), so they absorb waves and the
+   exiting wake without touching the near-body flow. Applied as a
+   separate pass over band cells only (SP_CELLS/SP_SIG), after streaming. */
+var SP_CELLS=[], SP_SIG=[];
+(function buildSponge(){
+  var bands=[[70,0.06,'in'],[90,0.10,'out'],[55,0.08,'tb']];
+  for(var y=0;y<NY;y++)for(var x=0;x<NX;x++){
+    var sg=0,t;
+    if(x<48){t=1-x/48;sg=Math.max(sg,0.08*t*t);}
+    if(x>=NX-67){t=(x-(NX-67))/67;sg=Math.max(sg,0.12*t*t);}
+    if(y<38){t=1-y/38;sg=Math.max(sg,0.10*t*t);}
+    if(y>=NY-38){t=(y-(NY-38))/38;sg=Math.max(sg,0.10*t*t);}
+    if(sg>0.006){SP_CELLS.push(y*NX+x);SP_SIG.push(sg);}
+  }
+})();
+/* Time-smoothed fields for display only (solver state is untouched):
+   exponential moving averages reset on any parameter change. */
+var dispUx=new Float32Array(N), dispUy=new Float32Array(N), dispRho=new Float32Array(N);
+var dispInit=false, dispBoostUntil=0;
+var CX=180, CY=156, CHORD=96; // quarter-chord point + chord in cells (leading edge ~1.6c from inlet, outlet ~2.1c behind trailing edge)
+var VX0=96, VX1=320, VY0=86, VY1=226; // display crop: 2.33c wide x 1.46c tall, chord ~43% of frame width, wake/flap vortex in frame (solver domain unchanged, larger)
+var OFF=[0,1,NX,-1,-NX,NX+1,NX-1,-NX-1,-NX+1]; // neighbour offsets
+var PAIRS=[[1,3],[2,4],[5,7],[6,8]]; // opposite-direction pairs for TRT
+var DP=new Float64Array(4), DM=new Float64Array(4);
+var CS2=0.10*0.10; // Smagorinsky constant squared (LES eddy viscosity). Cs=0.10, reduced from 0.15 with the 96-cell chord: head-to-head settled runs at 4415 slat+flap alpha=11 gave CL 1.78/CD 0.49/L/D 3.6 at Cs=0.10 vs CL 1.83/CD 0.52/L/D 3.5 at 0.15, with stronger slot jets (1.40/1.38 vs 1.41/1.35 Uinf) and less eddy-viscosity damping of the separated shear layer; Cs=0.08 was similar but noisier, Cs=0.03 (reference note value) is unstable in this tau range.
+var forceX=0, forceY=0, simSteps=0;
+/* Wall-distance field + Prandtl mixing-length eddy viscosity.
+   Root cause of the cambered-lift bug (NACA 4415 clean, alpha=0 gave
+   CL=-0.05): geometry/camber sign, rasterisation, sponge boundaries,
+   Smagorinsky Cs and force sign were all checked and ruled out; the
+   solver's laminar boundary layer at lattice Re~1,750 separates over
+   the aft upper surface (speed 0.05c above x/c=0.8 was 0.22 Uinf),
+   killing camber circulation. At physical Re~10^6 the boundary layer
+   is turbulent and stays attached far longer. A mixing-length eddy
+   viscosity nu_t=(kappa*y)^2|S| (kappa=0.20, exponential wall-normal
+   damping, capped) models that turbulent momentum transport near the
+   wall, on top of the Smagorinsky LES term in the wake/shear layers.
+   It restores positive camber lift at alpha=0 (4415 CL~-0.05 -> ~+0.15,
+   still well below thin-aerofoil +0.44: disclosed, not calibrated to
+   match theory) and thins the dark separated layer at alpha=0. */
+var DISTF=new Float32Array(N);
+var MIXF=[]; for(var mi=0;mi<64;mi++){var ml=0.20*mi; MIXF.push(ml*ml*Math.exp(-mi/24));}
+function computeWallDist(bb){
+  DISTF.fill(60);
+  var x0=Math.max(0,bb[0]-45),x1=Math.min(NX-1,bb[1]+45),y0=Math.max(0,bb[2]-45),y1=Math.min(NY-1,bb[3]+45),x,y,n;
+  for(y=y0;y<=y1;y++)for(x=x0;x<=x1;x++){n=y*NX+x; if(solid[n])DISTF[n]=0;}
+  for(y=y0;y<=y1;y++)for(x=x0;x<=x1;x++){n=y*NX+x; if(solid[n])continue; var d=DISTF[n];
+    if(x>x0)d=Math.min(d,DISTF[n-1]+1); if(y>y0)d=Math.min(d,DISTF[n-NX]+1);
+    if(x>x0&&y>y0)d=Math.min(d,DISTF[n-NX-1]+1.414); if(x<x1&&y>y0)d=Math.min(d,DISTF[n-NX+1]+1.414);
+    DISTF[n]=d;}
+  for(y=y1;y>=y0;y--)for(x=x1;x>=x0;x--){n=y*NX+x; if(solid[n])continue; var d2=DISTF[n];
+    if(x<x1)d2=Math.min(d2,DISTF[n+1]+1); if(y<y1)d2=Math.min(d2,DISTF[n+NX]+1);
+    if(x<x1&&y<y1)d2=Math.min(d2,DISTF[n+NX+1]+1.414); if(x>x0&&y<y1)d2=Math.min(d2,DISTF[n+NX-1]+1.414);
+    DISTF[n]=d2;}
+}
+
+function feq(i,rho,ux,uy){
+  var eu=ex[i]*ux+ey[i]*uy, u2=ux*ux+uy*uy;
+  return w[i]*rho*(1+3*eu+4.5*eu*eu-1.5*u2);
+}
+/* Estimated lift coefficient used ONLY to initialise the flow field
+   (never to report results): thin-aerofoil slope reduced for lattice
+   Re ~10^3, camber zero-lift angle approx -100*m degrees, high-lift
+   increments for slat/flap, capped. */
+function estCL(){
+  var b=state.body, a=state.aoaCur;
+  if(b==="cyl") return 0;
+  if(b==="f1") return state.drs==="open"?-0.15:-0.9;
+  if(b==="nozzle") return 0;
+  var m=(b==="plate")?0:(+b[0])/100;
+  var cl=0.065*(a+100*m);
+  if(state.config==="slat"||state.config==="both") cl+=0.35;
+  if(state.config==="flap"||state.config==="both") cl+=0.45;
+  return Math.max(-1.4,Math.min(1.9,cl));
+}
+/* Initialise from an analytic approximation of the developed flow —
+   uniform stream + bound vortex (circulation Gamma = CL*U*c/2, Kutta-
+   Joukowski) for a foil, exact potential flow for the cylinder — with
+   density from Bernoulli, rho = 1 + 1.5*U^2*Cp. An impulsive start
+   (uniform flow suddenly meeting a pitched body) launches an acoustic
+   pulse of amplitude ~rho*c_s*U whose Cp signature is enormous and
+   which then reflects around the section for tens of thousands of
+   steps; starting near the developed pressure field removes that pulse
+   at the source. The viscous boundary layer, wake and separation still
+   develop in the solver, and every reported number is measured from
+   the solver — the initial condition is disclosed in the method text. */
+function initFlow(){
+  /* Chamfer distance transform to the solid (two passes). */
+  var dist=new Float32Array(N), x,y,n;
+  for(n=0;n<N;n++) dist[n]=solid[n]?0:1e9;
+  for(y=0;y<NY;y++)for(x=0;x<NX;x++){ n=y*NX+x; if(solid[n])continue;
+    var d=dist[n];
+    if(x>0)d=Math.min(d,dist[n-1]+1);
+    if(y>0)d=Math.min(d,dist[n-NX]+1);
+    if(x>0&&y>0)d=Math.min(d,dist[n-NX-1]+1.414);
+    if(x<NX-1&&y>0)d=Math.min(d,dist[n-NX+1]+1.414);
+    dist[n]=d; }
+  for(y=NY-1;y>=0;y--)for(x=NX-1;x>=0;x--){ n=y*NX+x; if(solid[n])continue;
+    var d2=dist[n];
+    if(x<NX-1)d2=Math.min(d2,dist[n+1]+1);
+    if(y<NY-1)d2=Math.min(d2,dist[n+NX]+1);
+    if(x<NX-1&&y<NY-1)d2=Math.min(d2,dist[n+NX+1]+1.414);
+    if(x>0&&y<NY-1)d2=Math.min(d2,dist[n+NX-1]+1.414);
+    dist[n]=d2; }
+  var gamma=0.5*estCL()*U*CHORD, core=0.30*CHORD;
+  var rCyl=CHORD*0.25;
+  for(y=0;y<NY;y++)for(x=0;x<NX;x++){
+    n=y*NX+x;
+    var ux=U, uy=0, dx=x-CX, dy=y-CY;
+    if(state.body==="cyl"){
+      var r2=dx*dx+dy*dy;
+      if(r2>rCyl*rCyl){ var k=rCyl*rCyl/r2;
+        ux=U*(1-k*(dx*dx-dy*dy)/r2); uy=-U*k*2*dx*dy/r2; }
+      else { ux=0; uy=0; }
+    } else if(state.body==="nozzle"){
+      ux=U*50/nozzleHalf(x); uy=0; /* continuity acceleration toward the throat */
+    } else {
+      var rr=dx*dx+dy*dy+core*core, kv=gamma/(2*Math.PI*rr);
+      ux+=kv*(-dy); uy+=kv*dx; // clockwise bound vortex (canvas coords) for positive lift
+    }
+    /* Fade the initial velocity (and Bernoulli density perturbation)
+       to zero at the surface over ~10 cells with a smoothstep of the
+       distance to solid — Srikaran (2026) initialisation. Full
+       freestream everywhere else (a global ramp from rest can converge
+       to a spurious low-throughput branch); the fade removes the
+       impulsive wall-normal velocity that launches the acoustic ring,
+       while the bound vortex keeps the developed pressure field. */
+    /* Bluff bodies (cylinder, face-on plate): a small transverse
+       wake perturbation in the initial condition breaks the exact
+       symmetry of the analytic start. Without it the deterministic
+       solver preserves a symmetric, non-shedding wake indefinitely
+       (settled probe: cylinder CL ~ 0.000 over 9,000 steps); with
+       it, alternating vortex shedding develops (CL ~ +/-0.8,
+       Strouhal ~0.2). Initial condition only, like the bound
+       vortex; every reported value is still measured. */
+    if(state.body==="cyl"||(state.body==="plate"&&plateCur>45)){
+      var pdx=x-(CX+55), pdy=y-(CY-14);
+      uy+=0.35*U*Math.exp(-(pdx*pdx+pdy*pdy)/(2*22*22));
+    }
+    var tt=Math.min(1,dist[n]/10), fade=tt*tt*(3-2*tt);
+    ux*=fade; uy*=fade;
+    if(solid[n]){ ux=0; uy=0; }
+    var cp=1-(ux*ux+uy*uy)/(U*U);
+    cp=Math.max(-3,Math.min(1.2,cp));
+    var rho=solid[n]?1:1+fade*1.5*U*U*cp;
+    rhoA[n]=rho; uxA[n]=ux; uyA[n]=uy;
+    for(var i=0;i<9;i++){ var v=feq(i,rho,ux,uy); f[n*9+i]=v; f2[n*9+i]=v; }
+  }
+  simSteps=0; dispInit=false;
+}
+/* One collide-stream step with bounce-back + momentum-exchange force.
+   Collision and streaming are fused into a single pass (post-collision
+   populations are pushed straight into the neighbour cells of f2), which
+   halves the memory traffic of separate collide/stream sweeps and is what
+   lets the enlarged test section hold a usable frame rate. The maths is
+   identical to the straightforward formulation: TRT collision,
+   Smagorinsky eddy viscosity, sponge layers, bounce-back walls with
+   momentum-exchange forces, Zou-He velocity inlet, pressure outlet,
+   absorbing sponge boundaries. */
+var G=new Float64Array(9);
+function step(){
+  if(Math.abs(TAU_TARGET-TAU)>1e-7){ TAU+=(TAU_TARGET-TAU)*0.02; NU_LAT=(TAU-0.5)/3; }
+  var fx=0, fy=0, x,y,i,n;
+  var omP0=1/TAU, omM0=1/(0.5+(3/16)/(TAU-0.5));
+  var ff=f, ff2=f2, sol=solid, ct=cellType, NX9=NX*9;
+  for(n=0;n<N;n++){
+    if(sol[n]) continue;
+    var b=n*9;
+    var f0=ff[b],f1=ff[b+1],f2v=ff[b+2],f3=ff[b+3],f4=ff[b+4],f5=ff[b+5],f6=ff[b+6],f7=ff[b+7],f8=ff[b+8];
+    var rho=f0+f1+f2v+f3+f4+f5+f6+f7+f8;
+    var mx=f1-f3+f5-f6-f7+f8, my=f2v-f4+f5+f6-f7-f8;
+    if(!(rho>0.2&&rho<3)){rho=1;mx=U;my=0;
+      f0=feq(0,1,U,0);f1=feq(1,1,U,0);f2v=feq(2,1,U,0);f3=feq(3,1,U,0);f4=feq(4,1,U,0);
+      f5=feq(5,1,U,0);f6=feq(6,1,U,0);f7=feq(7,1,U,0);f8=feq(8,1,U,0);}
+    var ux=mx/rho, uy=my/rho;
+    rhoA[n]=rho; uxA[n]=ux; uyA[n]=uy;
+    var base=1-1.5*(ux*ux+uy*uy), wr=rho/9, wr36=rho/36;
+    var eu3=ux+uy, eu4=uy-ux;
+    var DPa=0.5*(f1+f3)-wr*(base+4.5*ux*ux),   DMa=0.5*(f1-f3)-wr*3*ux;
+    var DPb=0.5*(f2v+f4)-wr*(base+4.5*uy*uy),  DMb=0.5*(f2v-f4)-wr*3*uy;
+    var DPc=0.5*(f5+f7)-wr36*(base+4.5*eu3*eu3), DMc=0.5*(f5-f7)-wr36*3*eu3;
+    var DPd=0.5*(f6+f8)-wr36*(base+4.5*eu4*eu4), DMd=0.5*(f6-f8)-wr36*3*eu4;
+    /* Smagorinsky LES eddy viscosity from the non-equilibrium stress */
+    var pxx=2*(DPa+DPc+DPd), pyy=2*(DPb+DPc+DPd), pxy=2*(DPc-DPd);
+    var pbar=Math.sqrt(2*(pxx*pxx+pyy*pyy+2*pxy*pxy));
+    var omP=omP0, omM=omM0, qLes=18*CS2*pbar/rho;
+    if(qLes>0.0002){ /* eddy viscosity only where strain is real; elsewhere tauEff=TAU exactly to <0.1% */
+      var tauEff=Math.min(0.75,0.5*(TAU+Math.sqrt(TAU*TAU+qLes)));
+      omP=1/tauEff; omM=1/(0.5+(3/16)/(tauEff-0.5));
+    }
+    var dyW=DISTF[n];
+    if(dyW<40){ /* mixing-length eddy viscosity (turbulent BL closure) */
+      var smag=pbar/(2*rho*0.3333*TAU);
+      var nut=MIXF[dyW|0]*smag; if(nut>0.04)nut=0.04;
+      var teW=0.5+3*(NU_LAT+nut);
+      if(teW>1/omP){omP=1/teW; omM=1/(0.5+(3/16)/(teW-0.5));}
+    }
+    var g0=f0+omP*((4/9)*rho*base-f0);
+    var dp,dm;
+    dp=omP*DPa; dm=omM*DMa; var g1=f1-dp-dm, g3=f3-dp+dm;
+    dp=omP*DPb; dm=omM*DMb; var g2=f2v-dp-dm, g4=f4-dp+dm;
+    dp=omP*DPc; dm=omM*DMc; var g5=f5-dp-dm, g7=f7-dp+dm;
+    dp=omP*DPd; dm=omM*DMd; var g6=f6-dp-dm, g8=f8-dp+dm;
+    if(ct[n]===2){
+      ff2[b]=g0; ff2[b+9+1]=g1; ff2[b+NX9+2]=g2; ff2[b-9+3]=g3; ff2[b-NX9+4]=g4;
+      ff2[b+NX9+9+5]=g5; ff2[b+NX9-9+6]=g6; ff2[b-NX9-9+7]=g7; ff2[b-NX9+9+8]=g8;
+    } else {
+      x=n%NX; y=(n/NX)|0;
+      G[0]=g0;G[1]=g1;G[2]=g2;G[3]=g3;G[4]=g4;G[5]=g5;G[6]=g6;G[7]=g7;G[8]=g8;
+      for(i=0;i<9;i++){
+        var nx=x+ex[i], ny=y+ey[i], ii=i, fv=G[i];
+        if(ny<0||ny>=NY){ ny=y; ii=mirror[i]; }
+        if(nx<0||nx>=NX){ ff2[b+opp[i]]=fv; continue; }
+        var nn=ny*NX+nx;
+        if(sol[nn]){ ff2[b+opp[i]]=fv; fx+=2*fv*ex[i]; fy+=2*fv*ey[i]; }
+        else ff2[nn*9+ii]=fv;
+      }
+    }
+  }
+  /* Absorbing sponge pass (all four boundaries): relax band-cell
+     distributions toward freestream equilibrium at prescribed rho=1.
+     This is what kills the acoustic waves: density perturbations are
+     damped toward rho=1, not preserved. */
+  for(var sp=0;sp<SP_CELLS.length;sp++){
+    var sn=SP_CELLS[sp]; if(sol[sn]) continue;
+    var sb=sn*9, sg=SP_SIG[sp];
+    for(i=0;i<9;i++) ff2[sb+i]+=sg*(SP_EQ[i]-ff2[sb+i]);
+  }
+  // Boundaries: Zou-He velocity inlet; Zou-He pressure outlet (rho=1
+  // prescribed, anchoring the static-pressure level to p_inf). The
+  // sponge bands just inside both boundaries absorb outgoing waves so
+  // these conditions no longer reflect them back through the section.
+  // Top/bottom streaming is specular (slip) but the sponge band above
+  // it attenuates waves before they reach it; the previous hard
+  // Dirichlet rows (2 rows forced 70% to equilibrium every step) were
+  // an abrupt impedance that reflected waves and fought the induced
+  // flow — removed.
+  for(y=0;y<NY;y++){
+    var b=y*NX*9;
+    var rhoIn=(ff2[b]+ff2[b+2]+ff2[b+4]+2*(ff2[b+3]+ff2[b+6]+ff2[b+7]))/(1-U);
+    ff2[b+1]=ff2[b+3]+(2/3)*rhoIn*U;
+    ff2[b+5]=ff2[b+7]-0.5*(ff2[b+2]-ff2[b+4])+(1/6)*rhoIn*U;
+    ff2[b+8]=ff2[b+6]+0.5*(ff2[b+2]-ff2[b+4])+(1/6)*rhoIn*U;
+    var bo=(y*NX+NX-1)*9;
+    var uxOut=-1+(ff2[bo]+ff2[bo+2]+ff2[bo+4]+2*(ff2[bo+1]+ff2[bo+5]+ff2[bo+8]));
+    ff2[bo+3]=ff2[bo+1]-(2/3)*uxOut;
+    ff2[bo+6]=ff2[bo+8]+0.5*(ff2[bo+4]-ff2[bo+2])-(1/6)*uxOut;
+    ff2[bo+7]=ff2[bo+5]-0.5*(ff2[bo+4]-ff2[bo+2])-(1/6)*uxOut;
+  }
+  var tmp=f; f=f2; f2=tmp;
+  forceX=fx; forceY=fy; simSteps++;
+}
+
+/* ============ Geometry: NACA 4-digit, F1 wing, cylinder, plate ============ */
+function nacaPoints(code){
+  var m=+code[0]/100, p=+code[1]/10, t=+code.slice(2)/100, pts=[], i, x;
+  function yt(x){return 5*t*(0.2969*Math.sqrt(x)-0.1260*x-0.3516*x*x+0.2843*x*x*x-0.1036*x*x*x*x);}
+  function yc(x){ if(m===0||p===0) return [0,0];
+    if(x<p) return [m/(p*p)*(2*p*x-x*x), 2*m/(p*p)*(p-x)];
+    return [m/((1-p)*(1-p))*((1-2*p)+2*p*x-x*x), 2*m/((1-p)*(1-p))*(p-x)]; }
+  var M=60, upper=[], lower=[];
+  for(i=0;i<=M;i++){ x=0.5*(1-Math.cos(Math.PI*i/M));
+    var c=yc(x), th=Math.atan(c[1]), thk=yt(x);
+    upper.push([x-thk*Math.sin(th), c[0]+thk*Math.cos(th)]);
+    lower.push([x+thk*Math.sin(th), c[0]-thk*Math.cos(th)]); }
+  return upper.concat(lower.reverse());
+}
+/* Multi-element geometry is defined in aerofoil coordinates: x along the
+   main chord (0 = leading edge, 1 = trailing edge), y up, lengths in chords.
+   Each element is placed by its leading-edge position and its chord-line
+   angle theta (positive = nose up, so a deflected flap has theta > 0 and a
+   drooped slat theta < 0). The whole assembly is then pitched by alpha. */
+function elementPoly(code,chordFrac,leX,leY,thetaDeg,invert){
+  var th=thetaDeg*Math.PI/180;
+  var dir=[Math.cos(th),-Math.sin(th)], nor=[Math.sin(th),Math.cos(th)];
+  return nacaPoints(code).map(function(p){
+    var y=invert?-p[1]:p[1];
+    return [leX+chordFrac*(p[0]*dir[0]+y*nor[0]),
+            leY+chordFrac*(p[0]*dir[1]+y*nor[1])];
+  });
+}
+function aeroToCanvas(poly,aoaDeg){
+  var a=aoaDeg*Math.PI/180, ca=Math.cos(a), sa=Math.sin(a);
+  return poly.map(function(p){
+    var dx=(p[0]-0.25)*CHORD, dy=p[1]*CHORD; // pitch about quarter-chord
+    return [CX+dx*ca+dy*sa, CY+dx*sa-dy*ca]; // canvas y is flipped
+  });
+}
+function rasterize(poly){
+  var minx=NX,maxx=0,miny=NY,maxy=0,i,j;
+  for(i=0;i<poly.length;i++){minx=Math.min(minx,poly[i][0]);maxx=Math.max(maxx,poly[i][0]);miny=Math.min(miny,poly[i][1]);maxy=Math.max(maxy,poly[i][1]);}
+  minx=Math.max(0,Math.floor(minx));maxx=Math.min(NX-1,Math.ceil(maxx));
+  miny=Math.max(0,Math.floor(miny));maxy=Math.min(NY-1,Math.ceil(maxy));
+  for(var y=miny;y<=maxy;y++)for(var x=minx;x<=maxx;x++){
+    var inside=false;
+    for(i=0,j=poly.length-1;i<poly.length;j=i++){
+      var xi=poly[i][0],yi=poly[i][1],xj=poly[j][0],yj=poly[j][1];
+      if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi)) inside=!inside;
+    }
+    if(inside) solid[y*NX+x]=1;
+  }
+}
+var state={body:"0012",config:"clean",aoa:6,aoaCur:6,speed:30,fluid:"air",view:"vel",velScale:"rel",paused:false,budget:16,drs:"closed",plate:"edge"};
+var drsCur=0, plateCur=0, builtDrs=0, builtPlate=0; /* animated DRS flap (0 closed, 1 open) and plate orientation (0 edge-on, 90 face-on) */
+var bodyPolys=[], builtAoa=6;
+var prevSolid=new Uint8Array(N);
+/* Cells newly exposed when the body moves/pitches held frozen stale
+   populations; re-seed them from neighbouring fluid so pitching does
+   not inject random-looking disturbances. */
+var bodyBBox=null, cellTypeInit=false;
+function fixExposedCells(bb){
+  for(var y=bb[2];y<=bb[3];y++)for(var x=bb[0];x<=bb[1];x++){
+    var n=y*NX+x;
+    if(solid[n]){ rhoA[n]=1; uxA[n]=0; uyA[n]=0; continue; }
+    if(prevSolid[n]||rhoA[n]===0){
+      var sr=0,sx2=0,sy2=0,cnt=0;
+      var nb=[n-1,n+1,n-NX,n+NX];
+      for(var k=0;k<4;k++){ var m=nb[k];
+        if(m<0||m>=N) continue;
+        if((k===0&&x===0)||(k===1&&x===NX-1)) continue;
+        if(!solid[m]&&!prevSolid[m]&&rhoA[m]>0){ sr+=rhoA[m]; sx2+=uxA[m]; sy2+=uyA[m]; cnt++; } }
+      var rho=cnt?sr/cnt:1, ux=cnt?sx2/cnt:U, uy=cnt?sy2/cnt:0;
+      for(var i=0;i<9;i++) f[n*9+i]=feq(i,rho,ux,uy);
+      rhoA[n]=rho; uxA[n]=ux; uyA[n]=uy;
+    }
+  }
+}
+function classifyCells(bb){
+  if(!cellTypeInit){ cellTypeInit=true;
+    for(var y0=0;y0<NY;y0++)for(var x0=0;x0<NX;x0++)
+      cellType[y0*NX+x0]=(x0===0||y0===0||x0===NX-1||y0===NY-1)?1:2;
+  }
+  for(var y=bb[2];y<=bb[3];y++)for(var x=bb[0];x<=bb[1];x++){
+    var n=y*NX+x;
+    if(solid[n]){ cellType[n]=0; continue; }
+    if(x===0||y===0||x===NX-1||y===NY-1){ cellType[n]=1; continue; }
+    cellType[n]=(solid[n-1]||solid[n+1]||solid[n-NX]||solid[n+NX]||
+      solid[n-NX-1]||solid[n-NX+1]||solid[n+NX-1]||solid[n+NX+1])?1:2;
+  }
+}
+function unionBBox(a,b){
+  if(!a) return b;
+  return [Math.min(a[0],b[0]),Math.max(a[1],b[1]),Math.min(a[2],b[2]),Math.max(a[3],b[3])];
+}
+function polysBBox(polys){
+  var bb=[NX-1,0,NY-1,0];
+  polys.forEach(function(poly){poly.forEach(function(pt){
+    bb[0]=Math.min(bb[0],Math.floor(pt[0])-2);bb[1]=Math.max(bb[1],Math.ceil(pt[0])+2);
+    bb[2]=Math.min(bb[2],Math.floor(pt[1])-2);bb[3]=Math.max(bb[3],Math.ceil(pt[1])+2);});});
+  bb[0]=Math.max(0,bb[0]);bb[1]=Math.min(NX-1,bb[1]);bb[2]=Math.max(0,bb[2]);bb[3]=Math.min(NY-1,bb[3]);
+  return bb;
+}
+/* Nozzle channel half-height in cells: inlet 50, throat 31 (area ratio
+   1.61), exit 46; smoothstep convergence/divergence, walls extend to the
+   inlet and outlet boundaries so the section is a true internal flow. */
+function nozzleHalf(x){
+  function ss(a,b2,v){var t=Math.max(0,Math.min(1,(v-a)/(b2-a)));return t*t*(3-2*t);}
+  if(x<195) return 50-19*ss(60,195,x);
+  if(x<220) return 31;
+  return 31+15*ss(220,355,x);
+}
+function buildBody(){
+  builtAoa=state.aoaCur; builtDrs=drsCur; builtPlate=plateCur;
+  prevSolid.set(solid);
+  solid.fill(0); bodyPolys=[];
+  var a=state.aoaCur, b=state.body;
+  if(b==="cyl"){
+    var r=CHORD*0.25;
+    for(var y=0;y<NY;y++)for(var x=0;x<NX;x++){
+      var dx=x-CX,dy=y-CY; if(dx*dx+dy*dy<=r*r) solid[y*NX+x]=1;
+    }
+    var circ=[]; for(var k=0;k<64;k++){var t=k/64*2*Math.PI;circ.push([CX+r*Math.cos(t),CY+r*Math.sin(t)]);}
+    bodyPolys=[circ];
+    var bbC=unionBBox(bodyBBox,polysBBox(bodyPolys)); bodyBBox=polysBBox(bodyPolys);
+    classifyCells(bbC); fixExposedCells(bbC); computeWallDist(bodyBBox); return;
+  }
+  var polys=[];
+  if(b==="plate"){
+    /* Plate pivots about its centre so the face-on orientation is centred
+       in the section; edge-on at alpha=0 occupies the same station as
+       before. Effective incidence = alpha + plateCur (0 edge, 90 face). */
+    var thP=(a+plateCur)*Math.PI/180, pcx=CX+24, hl=CHORD/2, ht=0.012*CHORD;
+    var ax=[Math.cos(thP),Math.sin(thP)], nr=[-Math.sin(thP),Math.cos(thP)];
+    bodyPolys=[[[pcx-hl*ax[0]-ht*nr[0],CY-hl*ax[1]-ht*nr[1]],
+               [pcx+hl*ax[0]-ht*nr[0],CY+hl*ax[1]-ht*nr[1]],
+               [pcx+hl*ax[0]+ht*nr[0],CY+hl*ax[1]+ht*nr[1]],
+               [pcx-hl*ax[0]+ht*nr[0],CY-hl*ax[1]+ht*nr[1]]]];
+  } else if(b==="nozzle"){
+    var top=[[0,0],[NX,0]], bot=[[0,NY],[NX,NY]], nx2;
+    for(nx2=NX;nx2>=0;nx2-=8) top.push([nx2,CY-nozzleHalf(nx2)]);
+    for(nx2=NX;nx2>=0;nx2-=8) bot.push([nx2,CY+nozzleHalf(nx2)]);
+    bodyPolys=[top,bot];
+  } else if(b==="f1"){
+    // Inverted multi-element wing: cambered main plane flipped (suction side
+    // down) plus a rear flap element deflected up, slot between them.
+    // Design incidence is in the geometry: reference alpha = 0 deg.
+    // DRS kinematics: the flap rotates about a pivot near its trailing
+    // edge (90% of flap chord, the aft mount), NOT about its leading
+    // edge. Closed (drsCur=0): flap at -20 deg, leading edge low at
+    // (0.72c, 0.10c), slot narrow. Open (drsCur=1): flap rotated
+    // 28 deg about the fixed pivot to +8 deg, slightly nose-up past
+    // horizontal, so the leading edge rises ~0.17c, well clear of
+    // the main element (slot gap ~6.6 -> ~19.9 cells, no overlap at
+    // any point of the travel), while the trailing edge stays almost
+    // stationary (~0.02c movement). At alpha=0, 30 m/s the closed
+    // wing settles at CL -1.02/CD 0.258; open, downforce is nearly
+    // removed (CL approx 0 to -0.1 over the recording window,
+    // CD approx 0.19). Rotating further drives CL positive and CD
+    // back up, so +8 deg is the open stop. Closing
+    // lowers the leading edge
+    // back down and closes the slot. Animated through drsCur (0..1)
+    // over ~0.6 s.
+    var flapTheta=-20+28*drsCur, fTh=flapTheta*Math.PI/180;
+    var pivotX=1.0583, pivotY=0.2231; // 90% flap chord in the closed position
+    var flapLeX=pivotX-0.36*Math.cos(fTh), flapLeY=pivotY+0.36*Math.sin(fTh);
+    polys=[elementPoly("4412",0.72,0.03,0.02,0,true),
+           elementPoly("4412",0.40,flapLeX,flapLeY,flapTheta,true)];
+  } else {
+    polys=[elementPoly(b,1,0,0,0,false)];
+    if(state.config==="slat"||state.config==="both"){
+      /* Slat rigging follows the Balaji et al. (2006, J. Aircraft)
+         three-element reference: deviation 25 deg nose-down, gap
+         Gs = 0.021c (minimum slat-TE to main-surface distance;
+         measured 0.021c for this placement), overhang Os = 0.01c
+         (slat TE 0.01c ahead of the main LE, at (-0.01c, +0.027c)).
+         0.16c element ahead of and below the main LE; the slot stays
+         open on the raster grid (solid masks remain >=2.8 cells apart
+         at alpha 0-20 deg), so slot flow accelerates over the main
+         upper surface. */
+      polys.push(elementPoly("2412",0.16,-0.155,-0.041,-25,false));
+    }
+    if(state.config==="flap"||state.config==="both"){
+      /* Flap rigging: Balaji et al. (2006) takeoff reference —
+         deviation 20 deg down, gap Gf = 0.028c (measured 0.028c),
+         overhang Of = 0 (flap LE at the main TE station, x = 1.0c,
+         0.032c below the chord line). 0.30c element, tip ~0.13c
+         below the chord line. */
+      polys.push(elementPoly("2412",0.30,1.0,-0.032,20,false));
+    }
+  }
+  if(!bodyPolys.length) bodyPolys=polys.map(function(poly){return aeroToCanvas(poly,a);});
+  bodyPolys.forEach(rasterize);
+  var bb2=unionBBox(bodyBBox,polysBBox(bodyPolys)); bodyBBox=polysBBox(bodyPolys);
+  classifyCells(bb2);
+  fixExposedCells(bb2);
+  computeWallDist(bodyBBox);
+}
+
+/* ============ Rendering ============ */
+var cv=document.getElementById("flow"), ctx=cv.getContext("2d");
+var ov=document.getElementById("overlay"), octx=ov.getContext("2d");
+var img=ctx.createImageData(cv.width,cv.height);
+/* Contour palettes on fixed scales, never auto-rescaled or
+   auto-normalised per frame. Legend gradients in the stylesheet
+   use exactly these stops. Solver values are untouched; only the
+   display mapping is defined here. */
+function buildLUT(fn){ var lut=new Uint8Array(256*3);
+  for(var i=0;i<256;i++){ var c=fn(i/255); lut[i*3]=c[0]; lut[i*3+1]=c[1]; lut[i*3+2]=c[2]; }
+  return lut; }
+function ramp(stops){ // stops: [[t,r,g,b],...] sorted by t in 0..1
+  return buildLUT(function(t){
+    for(var i=1;i<stops.length;i++){
+      if(t<=stops[i][0]||i===stops.length-1){
+        var A=stops[i-1],B=stops[i],fr=Math.max(0,Math.min(1,(t-A[0])/(B[0]-A[0])));
+        return [A[1]+(B[1]-A[1])*fr, A[2]+(B[2]-A[2])*fr, A[3]+(B[3]-A[3])*fr];
+      }
+    }
+  });
+}
+/* Velocity |u|/Uinf on the fixed 0..1.6 scale (t = speed/1.6):
+   deep indigo (stagnation/wake) -> blue -> teal -> green anchored
+   at the freestream 1.0 Uinf (t=0.625) -> yellow-green -> yellow
+   -> orange -> red at 1.6 Uinf. */
+var velLUT=ramp([[0,14,10,51],[0.08,31,51,140],[0.16,36,74,181],[0.25,10,130,195],[0.35,0,167,165],[0.45,20,193,109],[0.55,46,197,94],[0.625,66,199,81],[0.7,117,207,54],[0.77,199,205,35],[0.83,238,201,31],[0.89,247,148,24],[0.95,232,85,23],[1,201,21,30]]);
+/* Pressure Cp on an ASYMMETRIC fixed scale, -1.8..+1.2: blue
+   suction -> cyan -> green at Cp=0 -> yellow -> orange -> red
+   stagnation, legend uses identical stops. The scale is
+   asymmetric on purpose: stagnation Cp cannot exceed ~+1.0
+   (Bernoulli: Cp = 1 - (u/U)^2, max at u=0), so on a symmetric
+   +/-1.8 scale red is physically unreachable and the
+   high-pressure zone renders as weak yellow. Suction peaks do
+   reach -1.8 and beyond, so the negative end stays wide.
+   Piecewise mapping in render(): Cp<0 maps over [0,0.5], Cp>0
+   over [0.5,1], so stagnation Cp ~ +1.0 lands near the red end.
+   Only the palette mapping is defined here; solver and Cp
+   values are untouched. */
+/* Green is anchored at Cp=0 (t=0.5), the freestream value. */
+var cpLUT=ramp([[0,0,4,239],[0.05,0,41,255],[0.1,0,81,255],[0.15,0,120,255],[0.2,0,160,255],[0.25,0,199,255],[0.3,0,206,221],[0.35,0,212,186],[0.4,0,218,152],[0.45,0,224,116],[0.5,0,230,82],[0.55,60,231,61],[0.6,123,233,42],[0.65,186,233,21],[0.7,250,235,2],[0.75,255,200,0],[0.8,255,162,0],[0.85,255,124,0],[0.9,248,85,0],[0.95,239,45,0],[1,230,3,0]]);
+/* Vorticity omega*c/Uinf on the fixed -15..+15 scale: muted
+   diverging palette, blue (one sense of rotation) through a dark
+   zero centre to red/orange (the other sense). */
+var vortLUT=ramp([[0,46,111,176],[0.12,61,127,184],[0.25,74,111,165],[0.37,58,74,122],[0.46,26,30,61],[0.5,16,19,31],[0.54,61,30,46],[0.63,138,58,74],[0.75,184,74,58],[0.88,217,122,58],[1,232,184,74]]);
+/* Update smoothed display fields (display crop only). Velocity EMA
+   window ~700 steps, pressure/density ~2200 steps: genuine
+   unsteadiness (shedding, stall) still shows, but residual acoustic
+   density waves average out instead of being retained as arcs.
+   Cp reference is the prescribed freestream density RHO_REF=1. */
+function updateDisplayFields(stepsDone){
+  var x,y,n;
+  if(!dispInit){
+    for(y=VY0-4;y<VY1+4;y++)for(x=VX0-4;x<VX1+4;x++){n=y*NX+x;
+      dispUx[n]=uxA[n];dispUy[n]=uyA[n];dispRho[n]=rhoA[n];}
+    dispInit=true; return;
+  }
+  if(stepsDone<=0) return;
+  var boost=performance.now()<dispBoostUntil; var aV=1-Math.exp(-stepsDone/(boost?50:140)), aP=1-Math.exp(-stepsDone/(boost?90:300));
+  for(y=VY0-4;y<VY1+4;y++)for(x=VX0-4;x<VX1+4;x++){
+    n=y*NX+x;
+    if(solid[n]){ dispUx[n]=0; dispUy[n]=0; dispRho[n]=RHO_REF; }
+    else{
+      dispUx[n]+=(uxA[n]-dispUx[n])*aV;
+      dispUy[n]+=(uyA[n]-dispUy[n])*aV;
+      dispRho[n]+=(rhoA[n]-dispRho[n])*aP;
+    }
+  }
+}
+/* Render the display crop (2.33c x 1.46c) only. The scalar field is computed
+   at cell resolution, solid cells filled from fluid neighbours, two
+   rounds of separable binomial filtering, then bilinearly upscaled.
+   Smoothing is display only; solver fields/forces are untouched. */
+var CW=VX1-VX0, CH=VY1-VY0;
+var scalar=new Float32Array(CW*CH), scalar2=new Float32Array(CW*CH);
+function render(){
+  var x,y,n,ci;
+  for(y=0;y<CH;y++)for(x=0;x<CW;x++){
+    n=(y+VY0)*NX+(x+VX0); ci=y*CW+x;
+    if(state.view==="pres"){
+      var cp=(dispRho[n]-RHO_REF)/(1.5*RHO_REF*U*U);
+      /* asymmetric fixed scale Cp -1.8..+1.2, green anchored at 0 */
+      scalar[ci]=cp<0?Math.max(0,0.5*(cp+1.8)/1.8):Math.min(1,0.5+0.5*cp/1.2);
+    } else if(state.view==="vort"){
+      var vort=((dispUx[n+NX]-dispUx[n-NX])-(dispUy[n+1]-dispUy[n-1]))/2*CHORD/U;
+      scalar[ci]=(Math.max(-1,Math.min(1,vort/15))+1)/2;
+    } else {
+      var sp=Math.sqrt(dispUx[n]*dispUx[n]+dispUy[n]*dispUy[n])/U;
+      /* Relative: fixed 0..1.6 Uinf. Absolute: dimensional speed
+         |u| = sp*Uinf on the fixed physical scale for the fluid
+         (0..90 m/s air, 0..25 m/s water), so a low selected speed
+         genuinely renders in the low (blue) part of the palette and
+         a high speed in the high part; the legend states the mode
+         and scale in both cases. Same palette, no auto-rescaling. */
+      scalar[ci]=state.velScale==="abs"
+        ?Math.max(0,Math.min(1,sp*state.speed/fluids[state.fluid].absMax))
+        :Math.max(0,Math.min(1,sp/1.6));
+    }
+  }
+  /* Scalar inside solid replaced by average of fluid neighbours first
+     (no dark halo / staircase smear at the surface), then two rounds
+     of separable binomial 1/4(1,2,1) filtering — zero response at the
+     checkerboard frequency, which kills LBM odd-even speckle (e.g.
+     under the flap) in the display only; never feeds the solver.
+     (Srikaran 2026 display filter.) */
+  for(y=0;y<CH;y++)for(x=0;x<CW;x++){
+    ci=y*CW+x; n=(y+VY0)*NX+(x+VX0);
+    if(!solid[n])continue;
+    var sum=0,cnt=0;
+    if(x>0&&!solid[n-1]){sum+=scalar[ci-1];cnt++;}
+    if(x<CW-1&&!solid[n+1]){sum+=scalar[ci+1];cnt++;}
+    if(y>0&&!solid[n-NX]){sum+=scalar[ci-CW];cnt++;}
+    if(y<CH-1&&!solid[n+NX]){sum+=scalar[ci+CW];cnt++;}
+    scalar[ci]=cnt?sum/cnt:0.5;
+  }
+  for(var pass=0;pass<(state.view==="vel"?1:2);pass++){
+    for(y=0;y<CH;y++)for(x=0;x<CW;x++){ ci=y*CW+x;
+      var a=x>0?scalar[ci-1]:scalar[ci], b=x<CW-1?scalar[ci+1]:scalar[ci];
+      scalar2[ci]=0.25*(a+2*scalar[ci]+b); }
+    var tmpA=scalar;scalar=scalar2;scalar2=tmpA;
+    for(y=0;y<CH;y++)for(x=0;x<CW;x++){ ci=y*CW+x;
+      var a2=y>0?scalar[ci-CW]:scalar[ci], b2=y<CH-1?scalar[ci+CW]:scalar[ci];
+      scalar2[ci]=0.25*(a2+2*scalar[ci]+b2); }
+    var tmpB=scalar;scalar=scalar2;scalar2=tmpB;
+  }
+  var lut=state.view==="pres"?cpLUT:(state.view==="vort"?vortLUT:velLUT);
+  var d=img.data, W=cv.width, H=cv.height, px,py;
+  for(py=0;py<H;py++){
+    var fy=(py+0.5)*CH/H-0.5, y0=Math.floor(fy), ty=fy-y0;
+    y0=Math.max(0,Math.min(CH-2,y0));
+    for(px=0;px<W;px++){
+      var fx=(px+0.5)*CW/W-0.5, x0=Math.floor(fx), tx=fx-x0;
+      x0=Math.max(0,Math.min(CW-2,x0));
+      var o=(py*W+px)*4;
+      var a=scalar[y0*CW+x0],b=scalar[y0*CW+x0+1],c=scalar[(y0+1)*CW+x0],e=scalar[(y0+1)*CW+x0+1];
+      var t=(a*(1-tx)+b*tx)*(1-ty)+(c*(1-tx)+e*tx)*ty;
+      var idx=Math.max(0,Math.min(255,(t*255)|0));
+      d[o]=lut[idx*3];d[o+1]=lut[idx*3+1];d[o+2]=lut[idx*3+2];d[o+3]=255;
+    }
+  }
+  ctx.putImageData(img,0,0);
+  if((frameCount&1)===0||Math.abs(state.aoa-state.aoaCur)>0.05) drawOverlay();
+}
+var SVX=0, SVY=0;
+function sampleVel(x,y){
+  x=Math.max(VX0,Math.min(VX1-1.001,x)); y=Math.max(VY0,Math.min(VY1-1.001,y));
+  var x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,n0=y0*NX+x0;
+  SVX=(dispUx[n0]*(1-fx)+dispUx[n0+1]*fx)*(1-fy)+(dispUx[n0+NX]*(1-fx)+dispUx[n0+NX+1]*fx)*fy;
+  SVY=(dispUy[n0]*(1-fx)+dispUy[n0+1]*fx)*(1-fy)+(dispUy[n0+NX]*(1-fx)+dispUy[n0+NX+1]*fx)*fy;
+}
+var smoke=[], smokeLane=0;
+var smkCv=document.getElementById("smokeCv"), smk=smkCv.getContext("2d");
+function streamline(x,y,S){
+  /* RK2 (midpoint) integration through the smoothed velocity field with
+     fixed arc-length steps, so lines traverse slow wake/recirculation
+     zones instead of stalling; they end only at the outlet, the walls,
+     the body, or a genuine stagnation point. */
+  var ds=2.6, maxSteps=Math.ceil(CW/ds)+160;
+  octx.beginPath(); octx.moveTo((x-VX0)*S,(y-VY0)*S);
+  for(var k=0;k<maxSteps;k++){
+    sampleVel(x,y); var sp=Math.hypot(SVX,SVY);
+    if(sp<0.0012) break; // stagnation
+    var mx=x+SVX/sp*ds*0.5, my=y+SVY/sp*ds*0.5;
+    sampleVel(mx,my); var sp2=Math.hypot(SVX,SVY);
+    if(sp2<0.0012) break;
+    x+=SVX/sp2*ds; y+=SVY/sp2*ds;
+    if(x>=VX1-1||x<VX0+0.5||y<VY0+0.8||y>=VY1-0.8) { octx.lineTo((Math.min(x,VX1-1)-VX0)*S,(y-VY0)*S); break; }
+    if(solid[Math.floor(y)*NX+Math.floor(x)]) break;
+    octx.lineTo((x-VX0)*S,(y-VY0)*S);
+  }
+  octx.stroke();
+}
+function drawOverlay(){
+  var S=ov.width/CW;
+  octx.clearRect(0,0,ov.width,ov.height);
+  if(document.getElementById("streamChk").checked){
+    var s,y;
+    /* ONE uniform seed rake across the full display height, even
+       spacing at the inlet. A second, denser rake upstream of the
+       body used to overlap this one and showed up as paired/doubled
+       lines in the upstream field; downstream convergence/divergence
+       is streamtube physics, paired doubling is not. 38 lines keeps
+       coverage of the slots/wake while staying clean.
+       Uniform bright white at constant alpha (no speed/x/age
+       fade). */
+    octx.strokeStyle="rgba(255,255,255,0.85)"; octx.lineWidth=1.7;
+    for(s=0;s<38;s++){ y=VY0+3+s*(CH-6)/37; streamline(VX0+2,y,S); }
+  }
+  // body: dark fill with a light edge so it reads against every palette
+  bodyPolys.forEach(function(poly){
+    octx.beginPath();
+    poly.forEach(function(p,i){ i?octx.lineTo((p[0]-VX0)*S,(p[1]-VY0)*S):octx.moveTo((p[0]-VX0)*S,(p[1]-VY0)*S); });
+    octx.closePath();
+    octx.fillStyle="rgba(5,8,14,0.94)"; octx.fill();
+    octx.strokeStyle="rgba(232,236,244,0.95)"; octx.lineWidth=2.2; octx.stroke();
+  });
+}
+/* Smoke tracers: seeded continuously and uniformly across the full
+   inlet height, wall to wall, advected through the smoothed field all
+   the way to the outlet, and removed only when they exit the right edge,
+   leave through a wall, or enter the body. The population is
+   pre-distributed uniformly over the whole domain so the wake and outlet
+   are never empty on load or after a change. (The previous 900-particle
+   cap killed tracers after ~100 cells — a quarter of the domain.) */
+function seedSmoke(preDistribute){
+  var i,x,y,tries;
+  if(preDistribute){
+    smoke=[];
+    for(i=0;i<2400;i++){
+      for(tries=0;tries<8;tries++){
+        x=VX0+2+Math.random()*(CW-5); y=VY0+1.2+Math.random()*(CH-2.4);
+        if(!solid[Math.floor(y)*NX+Math.floor(x)]) break;
+      }
+      smoke.push([x,y,x,y,0]);
+    }
+    return;
+  }
+  /* 26-lane inlet rake (Srikaran 2026), lanes cycled with jitter. Every
+     seed comes from this one rake, which spans the full display height
+     including lanes against the upper and lower walls, so seeding
+     density per unit height is even top to bottom. (An earlier extra
+     band at body height, on top of a rake that stopped short of the
+     walls, left the near-wall smoke visibly thinner than the centre.) */
+  /* Seeding rate follows the tracer display rate (below), so the
+     population density is maintained when tracers cross the section
+     faster at high selected speed. */
+  var nSeed=Math.max(4,Math.round(10*Math.min(3,smokeFactor())));
+  for(i=0;i<nSeed;i++){
+    smokeLane=(smokeLane+1)%26;
+    y=VY0+1.5+smokeLane*(CH-3)/25+(Math.random()-0.5)*3;
+    y=Math.max(VY0+1.1,Math.min(VY1-1.1,y));
+    smoke.push([VX0+2+Math.random()*3,y,VX0+2,y,0]);
+  }
+}
+/* Smoke display rate: lattice velocity is fixed (Mach/stability) and
+   the selected physical speed is mapped to Reynolds number, so tracer
+   advection is time-scaled for display by selected speed relative to
+   the fluid default (30 m/s air, 5 m/s water, where the original
+   tracer rate is retained). Smoke therefore moves slowly at low
+   selected speed and proportionally faster at high selected speed,
+   as in a physical smoke tunnel; solver physics is unchanged. */
+function smokeFactor(){ return state.speed/fluids[state.fluid].def; }
+function updateSmoke(dtSec){
+  if(!document.getElementById("smokeChk").checked){smoke=[];return;}
+  if(smoke.length===0) seedSmoke(true);
+  seedSmoke(false);
+  /* Frame-rate independent: displacement is per unit wall-clock time,
+     normalised to the original per-frame rate at 60 fps. */
+  var dtScale=Math.max(0.25,Math.min(2.5,(dtSec||1/60)*60));
+  var adv=17*smokeFactor()*dtScale;
+  /* Substep so no substep advects more than ~1 cell in the freestream
+     (more only inside slot jets): tracers follow the field around the
+     body instead of jumping across it at high selected speed. */
+  var sub=Math.max(1,Math.min(8,Math.ceil(adv*U/1.0))), h=adv/sub;
+  smoke=smoke.filter(function(p){
+    p[2]=p[0]; p[3]=p[1];
+    for(var k=0;k<sub;k++){
+      sampleVel(p[0],p[1]);
+      p[0]+=SVX*h; p[1]+=SVY*h;
+      if(p[0]>=VX1-1||p[0]<=VX0||p[1]<=VY0+0.8||p[1]>=VY1-0.8) break;
+      if(solid[Math.floor(p[1])*NX+Math.floor(p[0])]) break;
+    }
+    p[4]++;
+    return p[0]<VX1-1&&p[0]>VX0&&p[1]>VY0+0.8&&p[1]<VY1-0.8&&p[4]<12000&&
+           !solid[Math.floor(p[1])*NX+Math.floor(p[0])];
+  });
+  if(smoke.length>4200) smoke.splice(0,smoke.length-4200);
+}
+
+/* Persistent streakline canvas: 10% fade per frame, segments drawn
+   RK2-advected through the smoothed field; fade suspended when paused
+   (drawSmoke is only called from the unpaused loop). */
+function drawSmoke(){
+  if(!document.getElementById("smokeChk").checked){smk.clearRect(0,0,smkCv.width,smkCv.height);return;}
+  var S=smkCv.width/CW;
+  smk.globalCompositeOperation="destination-out";
+  /* Trail fade follows the tracer rate, so streak length in space
+     stays comparable across selected speeds instead of saturating
+     at low speed or vanishing at high speed. */
+  var fade=0.10*Math.max(0.35,Math.min(2.2,smokeFactor()));
+  smk.fillStyle="rgba(0,0,0,"+fade.toFixed(3)+")"; smk.fillRect(0,0,smkCv.width,smkCv.height);
+  smk.globalCompositeOperation="source-over";
+  smk.lineCap="round";
+  smk.beginPath();
+  smoke.forEach(function(p){ smk.moveTo((p[2]-VX0)*S,(p[3]-VY0)*S); smk.lineTo((p[0]-VX0)*S,(p[1]-VY0)*S); });
+  smk.strokeStyle="rgba(255,255,255,"+(0.62*Math.max(0.55,Math.min(1,0.5+0.5*smokeFactor()))).toFixed(3)+")"; smk.lineWidth=1.4; smk.stroke();
+}
+/* ============ Coefficients, readouts, polar ============ */
+var fluids={air:{rho:1.204,nu:1.516e-5,min:5,max:80,def:30,label:"Wind speed",absMax:90},
+  water:{rho:998,nu:1.004e-6,min:1,max:20,def:5,label:"Water speed (hydrofoil)",absMax:25}};
+/* Force averaging: after ANY change (body, configuration, AoA, speed,
+   fluid, reset) the first PROV steps are thrown away while the flow
+   re-develops; CL/CD then show as a clearly-labelled provisional
+   exponential average (~AVG_WINDOW step window), and a polar point is
+   only recorded once SETTLE steps have passed at a steady AoA.
+   Nothing is calibrated or scaled. */
+var PROV=60, AVG_WINDOW=600, SETTLE=900, tauFloored=false, clHist=[];
+var clAvg=0, cdAvg=0, clVar=0, cdVar=0, avgN=0, stepsSinceChange=0, polar={}, lastRecord=0;
+var polCl=0, polCd=0, polN=0; /* polar points average only AFTER the 900-step settling threshold (steps 900-1500), so a preset sweep never records transition flow */
+var nozEMA=null;
+function resetAveraging(){ clAvg=0; cdAvg=0; clVar=0; cdVar=0; avgN=0; stepsSinceChange=0; clHist=[]; polCl=0; polCd=0; polN=0; nozEMA=null; dispBoostUntil=performance.now()+1500; }
+/* Polar condition integrity: every recorded point is keyed by the full
+   test condition, so changing speed/body/configuration/fluid switches
+   dataset instead of mixing conditions into one line. */
+function configPart(){
+  if(state.body==="f1") return "drs-"+state.drs;
+  if(state.body==="plate") return state.plate+"-on";
+  if(state.body==="nozzle") return "nozzle";
+  if(state.body==="cyl") return "cyl";
+  return state.config;
+}
+function condKey(){ return [state.body,configPart(),state.fluid,state.speed].join("|"); }
+function bodyName(){
+  if(state.body==="f1") return "F1 rear wing";
+  if(state.body==="cyl") return "Cylinder";
+  if(state.body==="plate") return "Flat plate";
+  if(state.body==="nozzle") return "Converging–diverging nozzle";
+  return "NACA "+state.body;
+}
+function condLabel(){
+  var cfg={clean:"Clean",slat:"Slat",flap:"Flap",both:"Slat+Flap",
+    "drs-closed":"DRS closed","drs-open":"DRS open",
+    "edge-on":"Edge-on","face-on":"Face-on"}[configPart()];
+  return bodyName()+(cfg?" · "+cfg:"")+" · "+(state.fluid==="air"?"Air":"Water")+" · "+state.speed+" m/s";
+}
+/* Display EMA is NOT reset on parameter changes: resetting it to the instantaneous field re-exposes acoustic/speckle noise on every slider tick. It resets only on full re-initialisation. */
+function refChordLat(){ return state.body==="cyl"?CHORD*0.5:(state.body==="nozzle"?62:CHORD); }
+function latticeRe(){ return U*refChordLat()/NU_LAT; }
+function coefficients(){
+  var q=0.5*RHO_REF*U*U; // lattice dynamic pressure at prescribed freestream density
+  var cl=(-forceY)/(q*refChordLat());  // canvas y is down, so lift = -Fy
+  var cd=(forceX)/(q*refChordLat());
+  return [cl,cd];
+}
+function fmt(v,d){return (v>=0?"+":"")+v.toFixed(d);}
+function nozzleSection(x){
+  var su=0,sr=0,cnt=0;
+  for(var y=CY-60;y<=CY+60;y++){var n=y*NX+x; if(solid[n])continue; su+=uxA[n]; sr+=rhoA[n]; cnt++;}
+  return cnt?[su/cnt,sr/cnt]:[U,1];
+}
+function updateReadouts(){
+  var fl=fluids[state.fluid], V=state.speed, c=1;
+  var Re=V*c/fl.nu, q=0.5*fl.rho*V*V;
+  var lift=q*c*clAvg;
+  if(state.body==="nozzle"){
+    var si=nozzleSection(75), st2=nozzleSection(207), se=nozzleSection(350);
+    var inst=[st2[0]/Math.max(si[0],1e-6),(st2[1]-1)/(1.5*U*U),st2[1]/si[1],se[0]/Math.max(si[0],1e-6)];
+    if(!nozEMA) nozEMA=inst.slice();
+    else for(var k2=0;k2<4;k2++) nozEMA[k2]+=(inst[k2]-nozEMA[k2])*0.25;
+    document.getElementById("roCLLab").textContent="U throat / U inlet";
+    document.getElementById("roCDLab").textContent="Cp at throat";
+    document.getElementById("roLDLab").textContent="p throat / p inlet";
+    document.getElementById("roReLab").innerHTML='Reynolds <span class="nowrap">(Lref = 1 m)</span>';
+    document.getElementById("roForceLab").textContent="Area ratio Ain/At";
+    var e1=document.getElementById("roCL"); e1.textContent=nozEMA[0].toFixed(2); e1.className="pos";
+    document.getElementById("roCLsd").textContent="measured, section-averaged";
+    var e2=document.getElementById("roCD"); e2.textContent=fmt(nozEMA[1],2); e2.className="neg";
+    document.getElementById("roCDsd").textContent="measured, section-averaged";
+    document.getElementById("roLD").textContent=nozEMA[2].toFixed(3);
+    document.getElementById("roRe").textContent=Re>=1e6?(Re/1e6).toFixed(2)+" M":Math.round(Re/1000)+" k";
+    var reLatN=Math.round(latticeRe());
+    document.getElementById("roReLat").textContent="lattice Re (throat)\u00a0≈\u00a0"+reLatN.toLocaleString("en-IN")+(tauFloored?" *":"");
+    document.getElementById("qualRe").textContent="lattice Re\u00a0≈\u00a0"+reLatN.toLocaleString("en-IN");
+    document.getElementById("roForce").textContent=(50/31).toFixed(2);
+    var rc2=0,tc2=0;
+    if(dispInit) for(var ry2=CY-44;ry2<=CY+44;ry2++)for(var rx2=230;rx2<340;rx2++){var rn2=ry2*NX+rx2;
+      if(solid[rn2])continue;tc2++;if(dispUx[rn2]<0)rc2++;}
+    document.getElementById("roState").textContent=(tc2&&rc2/tc2>0.02)?"diffuser separation":"attached diffusion";
+    document.getElementById("avgNote").textContent=
+      stepsSinceChange<SETTLE?"Nozzle flow developing ("+Math.round(100*stepsSinceChange/SETTLE)+"% to settled); throat quantities are section-averaged measurements. CL/CD/L/D and polar recording do not apply to internal flow."
+      :"Settled internal flow; throat quantities are section-averaged measurements. CL/CD/L/D and polar recording do not apply to internal flow.";
+    return;
+  }
+  document.getElementById("roCLLab").textContent="CL lift coeff.";
+  document.getElementById("roCDLab").textContent="CD drag coeff.";
+  document.getElementById("roLDLab").textContent="L/D efficiency";
+  document.getElementById("roReLab").innerHTML='Reynolds <span class="nowrap">(c = 1 m)</span>';
+  var el, avgValid=avgN>0;
+  el=document.getElementById("roCL"); el.textContent=avgValid?fmt(clAvg,2):"—"; el.className=avgValid?(clAvg>=0?"pos":"neg"):"";
+  document.getElementById("roCLsd").textContent=avgValid?(stepsSinceChange<SETTLE?"provisional · ± ":"± ")+Math.sqrt(Math.max(clVar,0)).toFixed(2)+" std-dev":"mean ± std-dev";
+  el=document.getElementById("roCD"); el.textContent=avgValid?fmt(cdAvg,3):"—"; el.className="";
+  document.getElementById("roCDsd").textContent=avgValid?(stepsSinceChange<SETTLE?"provisional · ± ":"± ")+Math.sqrt(Math.max(cdVar,0)).toFixed(3)+" std-dev":"mean ± std-dev";
+  el=document.getElementById("roLD"); el.textContent=(avgValid&&cdAvg>0.005)?(clAvg/cdAvg).toFixed(1):"—"; el.className="";
+  document.getElementById("roRe").textContent=Re>=1e6?(Re/1e6).toFixed(2)+" M":Math.round(Re/1000)+" k";
+  var reLat=Math.round(latticeRe());
+  document.getElementById("roReLat").textContent="lattice Re\u00a0≈\u00a0"+reLat.toLocaleString("en-IN")+(tauFloored?" *":"");
+  document.getElementById("qualRe").textContent="lattice Re\u00a0≈\u00a0"+reLat.toLocaleString("en-IN");
+  document.getElementById("avgNote").textContent=
+    stepsSinceChange<=PROV ? "Settling after the last change — provisional coefficients appear after "+PROV+" steps ("+Math.round(100*stepsSinceChange/PROV)+"% there)."
+    : stepsSinceChange<SETTLE ? "Provisional average (~"+AVG_WINDOW.toLocaleString("en-IN")+"-step window, "+Math.round(100*stepsSinceChange/SETTLE)+"% to settled; polar points record only once settled)."
+    : "Settled: exponential average over ~"+AVG_WINDOW.toLocaleString("en-IN")+" steps, transient discarded.";
+  document.getElementById("roForceLab").textContent=(lift>=0?"Lift":"Downforce")+" / span";
+  var fEl=document.getElementById("roForce"), fAbs=Math.abs(lift);
+  fEl.innerHTML=!avgValid?"—":fAbs>=1e6?(fAbs/1e6).toFixed(2)+' <span class="unit">MN/m</span>'
+    :fAbs>=10000?(fAbs/1000).toFixed(1)+' <span class="unit">kN/m</span>'
+    :fAbs>=1000?(fAbs/1000).toFixed(2)+' <span class="unit">kN/m</span>'
+    :fAbs.toFixed(0)+' <span class="unit">N/m</span>';
+  var st, p2p=0;
+  if(clHist.length>20){var mn=Math.min.apply(null,clHist),mx=Math.max.apply(null,clHist);p2p=mx-mn;}
+  /* Measured separation: reverse-flow fraction in the aft/near-wake
+     box of the smoothed velocity field. Solver-run calibration:
+     clean 0012 alpha=0 -> 0.000, alpha=6 -> 0.000 (attached),
+     2412 slat+flap alpha=12 -> 0.051 (pre-stall by the reverse-flow
+     and incidence triggers), clean 0012 alpha=16 -> 0.048 with the
+     label "separated" from the incidence trigger. Cross-checked
+     with settled headless probes at lattice Re ~1,754. */
+  var revFrac=0;
+  if(dispInit){var rc=0,tc=0;
+    for(var ry=CY-36;ry<CY+54;ry++)for(var rx=CX+24;rx<VX1-2;rx++){var rn=ry*NX+rx;
+      if(solid[rn])continue;tc++;if(dispUx[rn]<0)rc++;}
+    revFrac=tc?rc/tc:0;}
+  if(state.body==="cyl"||(state.body==="plate"&&state.plate==="face")) st=simSteps>400?"vortex shedding":"developing";
+  else if(revFrac>0.08||Math.abs(state.aoaCur)>=16||p2p>0.55) st="separated";
+  else if(revFrac>0.04||Math.abs(state.aoaCur)>=11||p2p>0.30) st="pre-stall";
+  else if(p2p>0.16) st="unsteady";
+  else if(revFrac>0.015) st="mostly attached";
+  else st="attached flow";
+  document.getElementById("roState").textContent=st;
+  // record polar point once settled at this angle
+  var now=performance.now();
+  if(state.body!=="nozzle" && stepsSinceChange>=SETTLE+600 && polN>400 && now-lastRecord>2000 && Math.abs(state.aoaCur-state.aoa)<0.05
+     && Math.abs(drsCur-(state.drs==="open"?1:0))<0.02 && Math.abs(plateCur-(state.plate==="face"?90:0))<1){
+    polar[condKey()+"|"+state.aoa.toFixed(1)]={body:state.body,config:configPart(),fluid:state.fluid,speed:state.speed,
+      aoa:state.aoa,cl:polCl/polN,cd:polCd/polN,reLat:Math.round(latticeRe())};
+    lastRecord=now; drawChart();
+  }
+}
+
+/* ============ Chart ============ */
+function drawChart(){
+  var ch=document.getElementById("chart"), g=ch.getContext("2d");
+  var W=ch.width,H=ch.height,L=80,R=80,T=60,B=56;
+  g.clearRect(0,0,W,H);
+  var pts=Object.keys(polar).filter(function(k){return k.indexOf(condKey()+"|")===0;})
+    .map(function(k){return polar[k];}).sort(function(p,q2){return p.aoa-q2.aoa;});
+  var condEl=document.getElementById("chartCond");
+  if(condEl) condEl.textContent="Condition: "+condLabel()+(state.body==="nozzle"
+    ?" · polar recording not applicable (internal flow)"
+    :" · "+pts.length+" recorded point"+(pts.length===1?"":"s")+" at this condition");
+  var x0=-10,x1=20,y0=-1.2,y1=2.2,d0=-4,d1=6;
+  pts.forEach(function(p){ y0=Math.min(y0,Math.floor((Math.min(p.cl,p.cd)-0.2)*2)/2);
+    y1=Math.max(y1,Math.ceil((Math.max(p.cl,p.cd)+0.2)*2)/2);
+    if(p.cd>0.005){var ld=p.cl/p.cd; d0=Math.min(d0,Math.floor(ld-1)); d1=Math.max(d1,Math.ceil(ld+1));} });
+  function X(a){return L+(a-x0)/(x1-x0)*(W-L-R);}
+  function Y(v){return T+(y1-v)/(y1-y0)*(H-T-B);}
+  function YD(v){return T+(d1-v)/(d1-d0)*(H-T-B);}
+  g.font="600 17px 'IBM Plex Mono',monospace";g.lineWidth=1;
+  for(var a=-10;a<=20;a+=5){g.strokeStyle="rgba(140,185,220,0.28)";g.beginPath();g.moveTo(X(a),T);g.lineTo(X(a),H-B);g.stroke();
+    g.fillStyle="#dbe7f2";g.textAlign="center";g.fillText(a+"°",X(a),H-B+28);}
+  for(var v=Math.ceil(y0*2)/2;v<=y1;v+=0.5){g.strokeStyle="rgba(140,185,220,0.28)";g.beginPath();g.moveTo(L,Y(v));g.lineTo(W-R,Y(v));g.stroke();
+    g.fillStyle="#e6b84f";g.textAlign="right";g.fillText(v.toFixed(1),L-12,Y(v)+6);}
+  for(var d=Math.ceil(d0/2)*2;d<=d1;d+=2){g.fillStyle="#6fcfa0";g.textAlign="left";g.fillText(d,W-R+14,YD(d)+6);}
+  g.strokeStyle="rgba(255,255,255,0.65)";g.beginPath();g.moveTo(L,Y(0));g.lineTo(W-R,Y(0));g.stroke();
+  g.font="700 19px 'IBM Plex Mono',monospace";
+  g.fillStyle="#dbe7f2";g.textAlign="center";g.fillText("α (degrees)",(L+W-R)/2,H-8);
+  g.fillStyle="#e6b84f";g.textAlign="left";g.fillText("CL · CD",12,30);
+  g.fillStyle="#6fcfa0";g.textAlign="right";g.fillText("L/D",W-12,30);
+  /* thin-aerofoil reference */
+  g.strokeStyle="rgba(191,227,247,0.55)";g.setLineDash([5,5]);g.beginPath();
+  g.moveTo(X(-6),Y(-0.66));g.lineTo(X(12),Y(1.32));g.stroke();g.setLineDash([]);
+  g.font="600 15px 'IBM Plex Mono',monospace";g.fillStyle="#dbe7f2";g.textAlign="left";g.fillText("2π/rad theory",X(8.4),Y(1.05));
+  /* legend */
+  var leg=[["CL","#ffb000"],["CD","#8fc3e0"],["L/D","#6fcfa0"]];
+  g.font="700 20px 'IBM Plex Mono',monospace";
+  var legW=0; leg.forEach(function(it){legW+=46+g.measureText(it[0]).width+34;}); legW-=34;
+  var lx=(W-legW)/2;
+  leg.forEach(function(it){g.strokeStyle=it[1];g.lineWidth=4.5;g.beginPath();g.moveTo(lx,23);g.lineTo(lx+38,23);g.stroke();
+    g.fillStyle=it[1];g.beginPath();g.arc(lx+19,23,6,0,6.283);g.fill();
+    g.fillStyle="#ffffff";g.textAlign="left";g.fillText(it[0],lx+46,30);lx+=46+g.measureText(it[0]).width+34;});
+  function series(get,yf,color){
+    var pp=pts.filter(function(p){return get(p)!==null;});
+    if(!pp.length)return;
+    g.strokeStyle=color;g.lineWidth=3.5;g.beginPath();
+    pp.forEach(function(p,i){ i?g.lineTo(X(p.aoa),yf(get(p))):g.moveTo(X(p.aoa),yf(get(p))); });
+    g.stroke();g.fillStyle=color;
+    pp.forEach(function(p){g.beginPath();g.arc(X(p.aoa),yf(get(p)),6,0,6.283);g.fill();});
+  }
+  series(function(p){return p.cl;},Y,"#ffb000");
+  series(function(p){return p.cd;},Y,"#8fc3e0");
+  series(function(p){return p.cd>0.005?p.cl/p.cd:null;},YD,"#6fcfa0");
+  /* current alpha marker */
+  g.strokeStyle="rgba(255,176,0,0.85)";g.setLineDash([3,4]);g.beginPath();
+  g.moveTo(X(state.aoa),T);g.lineTo(X(state.aoa),H-B);g.stroke();g.setLineDash([]);
+  if(avgN>0){g.strokeStyle="#ffffff";g.lineWidth=2;g.beginPath();g.arc(X(state.aoa),Y(clAvg),11,0,6.283);g.stroke();}
+  if(!pts.length){g.fillStyle="#dbe7f2";g.font="600 17px Archivo,sans-serif";g.textAlign="left";
+    g.fillText(state.body==="nozzle"?"Internal flow — throat quantities are shown in the readouts; no polar is recorded."
+      :"Settling — CL, CD and L/D points are recorded at each settled α for the condition stated above.",L+18,T+32);}
+}
+
+/* ============ Controls ============ */
+function refreshLegend(){
+  var bar=document.getElementById("legBar"), tick=document.getElementById("legTick");
+  if(state.view==="pres"){bar.className="bar cp";legLo.textContent="Cp −1.8 (suction)";legHi.textContent="+1.2";legName.textContent="pressure coefficient (fixed asymmetric scale)";
+    tick.style.left="50%";tick.textContent="0 freestream";}
+  else if(state.view==="vort"){bar.className="bar vort";legLo.textContent="−15 clockwise";legHi.textContent="+15 counter-clockwise";legName.textContent="vorticity ωc/U∞ (fixed scale)";
+    tick.style.left="50%";tick.textContent="0";}
+  else if(state.velScale==="abs"){
+    var absMax=fluids[state.fluid].absMax;
+    bar.className="bar";legLo.textContent="0 m/s";legHi.textContent=absMax+" m/s";
+    legName.textContent="speed |u| absolute (fixed 0–"+absMax+" m/s scale, "+state.fluid+")";
+    tick.style.left=(100*state.speed/absMax).toFixed(1)+"%";
+    tick.textContent="U∞ = "+state.speed+" m/s";
+  }
+  else{bar.className="bar";legLo.textContent="0";legHi.textContent="1.6 U∞";legName.textContent="speed |u| / U∞ relative (fixed scale)";
+    tick.style.left="62.5%";tick.textContent="1.0 U∞";}
+}
+function setView(v){
+  state.view=v;
+  ["Vel","Pres","Vort"].forEach(function(s){document.getElementById("v"+s).classList.remove("on");});
+  document.getElementById(v==="vel"?"vVel":v==="pres"?"vPres":"vVort").classList.add("on");
+  document.querySelectorAll("#velScaleSeg button").forEach(function(b){
+    b.disabled=v!=="vel"; b.style.opacity=v!=="vel"?0.4:1;
+  });
+  refreshLegend();
+}
+document.querySelectorAll("#velScaleSeg button").forEach(function(b){
+  b.onclick=function(){
+    document.querySelectorAll("#velScaleSeg button").forEach(function(x){x.classList.remove("on");});
+    b.classList.add("on"); state.velScale=b.dataset.vs;
+    if(state.view!=="vel") setView("vel"); else refreshLegend();
+  };
+});
+var legLo=document.getElementById("legLo"),legHi=document.getElementById("legHi"),legName=document.getElementById("legName");
+document.getElementById("vVel").onclick=function(){setView("vel");};
+document.getElementById("vPres").onclick=function(){setView("pres");};
+document.getElementById("vVort").onclick=function(){setView("vort");};
+
+function applySpeed(){
+  var fl=fluids[state.fluid];
+  /* Physical speed does NOT change lattice velocity U (fixed 0.09,
+     Mach ≈ 0.16). In incompressible flow the non-dimensional field
+     depends on Reynolds number and geometry, not on dimensional speed
+     separately — so speed is mapped to lattice Re through viscosity
+     (tau), log-scaled with physical Re and clamped to the stable
+     lattice band 900-2000 (tau down to ~0.513 at chord=96 cells; the stability floor only caps lattice Re at high incidence/bluff bodies, where the readout is starred). Dimensional speed still sets the physical
+     Re readout and lift/drag per span. Tau drifts to its target over
+     ~500 steps (see step()) so changes never shock the flow. */
+  var rePhys=state.speed/fl.nu;
+  var reTarget=Math.max(900,Math.min(2000,900+1100*(Math.log10(rePhys)-5.52)));
+  TAU_TARGET=0.5+3*U*CHORD/reTarget;
+  /* Stability floor on tau (adapted from the measured-envelope idea in
+     Srikaran 2026): high incidence and bluff bodies need more viscosity
+     margin; when the floor is active the lattice-Re readout is starred
+     and the effective Re is lower than the speed mapping alone. */
+  var bluff=(state.body==="cyl"||state.body==="plate")?0.0015:(state.body==="nozzle"?0.001:0);
+  if(state.body==="plate"&&state.plate==="face") bluff+=0.001;
+  var tauFloor=0.5125+0.00012*Math.max(0,Math.abs(state.aoa)-10)+bluff;
+  tauFloored=TAU_TARGET<tauFloor;
+  if(tauFloored)TAU_TARGET=tauFloor;
+  document.getElementById("speedVal").textContent=state.speed+" m/s";
+  if(typeof legLo!=="undefined"&&legLo) refreshLegend();
+}
+document.getElementById("speed").addEventListener("input",function(e){state.speed=+e.target.value;applySpeed();resetAveraging();buildPresets();drawChart();});
+document.getElementById("aoa").addEventListener("input",function(e){
+  state.aoa=+e.target.value; applySpeed(); resetAveraging(); buildPresets(); drawChart();
+  document.getElementById("aoaVal").textContent=state.aoa.toFixed(1)+"°";
+});
+document.getElementById("bodySel").addEventListener("change",function(e){
+  var prevBody=state.body;
+  state.body=e.target.value;
+  var noConfig=(state.body==="cyl"||state.body==="plate"||state.body==="f1"||state.body==="nozzle");
+  document.querySelectorAll("#configSeg button").forEach(function(b){b.disabled=noConfig;b.style.opacity=noConfig?0.4:1;});
+  document.getElementById("drsRow").style.display=state.body==="f1"?"":"none";
+  document.getElementById("plateRow").style.display=state.body==="plate"?"":"none";
+  document.getElementById("nozzleNote").style.display=state.body==="nozzle"?"":"none";
+  /* F1 reference condition is alpha = 0 deg (design incidence is in the
+     element geometry); alpha does not apply to the nozzle. The pitch
+     transition animates to 0 deg through the main loop. */
+  if(state.body==="f1"||state.body==="nozzle"){
+    state.aoa=0; document.getElementById("aoa").value=0;
+    document.getElementById("aoaVal").textContent="0.0°";
+  }
+  document.getElementById("aoa").disabled=state.body==="nozzle";
+  buildBody();
+  /* Internal flow cannot develop from an external-flow field (or vice
+     versa) in reasonable time: initialise fresh on nozzle entry/exit. */
+  if(state.body==="nozzle"||prevBody==="nozzle"){ initFlow(); seedSmoke(true); smk.clearRect(0,0,smkCv.width,smkCv.height); }
+  applySpeed(); resetAveraging(); buildPresets(); drawChart();
+});
+document.querySelectorAll("#drsSeg button").forEach(function(b){
+  b.onclick=function(){
+    document.querySelectorAll("#drsSeg button").forEach(function(x){x.classList.remove("on");});
+    b.classList.add("on"); state.drs=b.dataset.drs;
+    applySpeed(); resetAveraging(); drawChart();
+  };
+});
+document.querySelectorAll("#plateSeg button").forEach(function(b){
+  b.onclick=function(){
+    document.querySelectorAll("#plateSeg button").forEach(function(x){x.classList.remove("on");});
+    b.classList.add("on"); state.plate=b.dataset.plate;
+    applySpeed(); resetAveraging(); drawChart();
+  };
+});
+document.querySelectorAll("#configSeg button").forEach(function(b){
+  b.onclick=function(){
+    document.querySelectorAll("#configSeg button").forEach(function(x){x.classList.remove("on");});
+    b.classList.add("on"); state.config=b.dataset.c; buildBody(); resetAveraging(); drawChart();
+  };
+});
+document.querySelectorAll("#fluidSeg button").forEach(function(b){
+  b.onclick=function(){
+    document.querySelectorAll("#fluidSeg button").forEach(function(x){x.classList.remove("on");});
+    b.classList.add("on"); state.fluid=b.dataset.f;
+    var fl=fluids[state.fluid], sp=document.getElementById("speed");
+    sp.min=fl.min; sp.max=fl.max; sp.value=fl.def; state.speed=fl.def;
+    document.getElementById("spLo").textContent=fl.min;
+    document.getElementById("spHi").textContent=fl.max+" m/s";
+    document.getElementById("speedLab").textContent=fl.label;
+    applySpeed(); resetAveraging(); buildPresets(); drawChart();
+  };
+});
+document.getElementById("quality").addEventListener("change",function(e){state.budget=+e.target.value;});
+document.getElementById("pauseBtn").onclick=function(){
+  state.paused=!state.paused; this.textContent=state.paused?"Resume":"Pause";
+};
+document.getElementById("resetBtn").onclick=function(){buildBody();initFlow();resetAveraging();seedSmoke(true);smk.clearRect(0,0,smkCv.width,smkCv.height);RHO_REF=1;};
+document.getElementById("clearBtn").onclick=function(){
+  var pre=condKey()+"|";
+  Object.keys(polar).forEach(function(k){if(k.indexOf(pre)===0)delete polar[k];});
+  drawChart();
+};
+document.getElementById("clearAllBtn").onclick=function(){polar={};drawChart();};
+function download(name,href){var a=document.createElement("a");a.href=href;a.download=name;a.click();}
+document.getElementById("pngBtn").onclick=function(){
+  var c=document.createElement("canvas");c.width=cv.width*3;c.height=cv.height*3+42;
+  var g=c.getContext("2d");g.imageSmoothingEnabled=true;
+  g.drawImage(cv,0,0,cv.width*3,cv.height*3);g.drawImage(smkCv,0,0,cv.width*3,cv.height*3);g.drawImage(ov,0,0,cv.width*3,cv.height*3);
+  g.fillStyle="rgba(11,14,19,0.92)";g.fillRect(0,cv.height*3,c.width,42);
+  g.fillStyle="#e8ecf4";g.font="600 18px 'IBM Plex Mono',monospace";
+  g.fillText("WinTun · "+condLabel()+(state.body==="nozzle"
+    ?(nozEMA?" · Ut/Uin="+nozEMA[0].toFixed(2)+" Cp,t="+nozEMA[1].toFixed(2):"")
+    :" · α="+state.aoa.toFixed(1)+"° · CL="+clAvg.toFixed(2)+" CD="+cdAvg.toFixed(3)+" L/D="+(cdAvg>0.005?(clAvg/cdAvg).toFixed(1):"—"))
+    +" · lattice Re≈"+Math.round(latticeRe()),16,cv.height*3+28);
+  download("wintun-"+state.body+"-aoa"+state.aoa+".png",c.toDataURL("image/png"));
+};
+document.getElementById("csvBtn").onclick=function(){
+  var rows=["body,config_or_state,fluid,speed_ms,aoa_deg,CL,CD,LD,lattice_Re"];
+  Object.keys(polar).sort().forEach(function(k){
+    var p=polar[k];
+    rows.push([p.body,p.config,p.fluid,p.speed,p.aoa,p.cl.toFixed(4),p.cd.toFixed(4),
+      p.cd>0.005?(p.cl/p.cd).toFixed(2):"",p.reLat||""].join(","));
+  });
+  download("wintun-polar.csv","data:text/csv;charset=utf-8,"+encodeURIComponent(rows.join("\n")));
+};
+
+
+/* ============ Preset buttons (direct common values) ============ */
+function buildPresets(){
+  var aoaBox=document.getElementById("aoaPresets"); aoaBox.innerHTML="";
+  [-5,0,5,10,15].forEach(function(v){
+    var b=document.createElement("button"); b.textContent=v+"°"; b.dataset.v=v;
+    b.disabled=state.body==="nozzle"; if(b.disabled)b.style.opacity=0.4;
+    if(Math.abs(state.aoa-v)<0.01)b.className="on";
+    b.onclick=function(){ state.aoa=v; document.getElementById("aoa").value=v;
+      document.getElementById("aoaVal").textContent=v.toFixed(1)+"°";
+      applySpeed(); resetAveraging(); buildPresets(); drawChart(); };
+    aoaBox.appendChild(b);
+  });
+  var spBox=document.getElementById("speedPresets"); spBox.innerHTML="";
+  (state.fluid==="water"?[2,5,10,20]:[15,30,50,80]).forEach(function(v){
+    var b=document.createElement("button"); b.textContent=v+" m/s"; b.dataset.v=v;
+    if(state.speed===v)b.className="on";
+    b.onclick=function(){ state.speed=v; document.getElementById("speed").value=v;
+      applySpeed(); resetAveraging(); buildPresets(); drawChart(); };
+    spBox.appendChild(b);
+  });
+}
+buildPresets();
+
+/* ============ Main loop ============ */
+buildBody(); initFlow(); applySpeed(); TAU=TAU_TARGET; NU_LAT=(TAU-0.5)/3; drawChart();
+var frameCount=0, lastT=performance.now(), frames=0, fpsT=performance.now(), readoutT=0, stepsAcc=0;
+function loop(now){
+  requestAnimationFrame(loop);
+  frames++; frameCount++;
+  if(now-fpsT>600){document.getElementById("fps").textContent=
+    Math.round(frames*1000/(now-fpsT))+" fps · "+Math.round(stepsAcc*1000/(now-fpsT))+" solver steps/s";
+    frames=0;stepsAcc=0;fpsT=now;}
+  {
+    var dtF0=Math.min(0.1,(now-lastT)/1000); lastT=now;
+    var dA0=state.aoa-state.aoaCur;
+    if(Math.abs(dA0)>0.005){ state.aoaCur+=dA0*Math.min(1,dtF0/0.2);
+      if(Math.abs(state.aoa-state.aoaCur)<=0.05) state.aoaCur=state.aoa; }
+    var dDrs=(state.drs==="open"?1:0)-drsCur;
+    if(Math.abs(dDrs)>0.002){ drsCur+=dDrs*Math.min(1,dtF0/0.2);
+      if(Math.abs(dDrs)<=0.02) drsCur=state.drs==="open"?1:0; }
+    var dPl=(state.plate==="face"?90:0)-plateCur;
+    if(Math.abs(dPl)>0.05){ plateCur+=dPl*Math.min(1,dtF0/0.25);
+      if(Math.abs(dPl)<=1) plateCur=state.plate==="face"?90:0; }
+    if(Math.abs(state.aoaCur-builtAoa)>0.08||(state.aoaCur===state.aoa&&builtAoa!==state.aoaCur)
+       ||Math.abs(drsCur-builtDrs)>0.02||Math.abs(plateCur-builtPlate)>0.5){
+      buildBody();
+    }
+    /* Averaging clock starts only once DRS/plate geometry has finished
+       moving, so the rotation transient never enters the coefficients. */
+    if(Math.abs(dDrs)>0.02||Math.abs(dPl)>1){ stepsSinceChange=0; avgN=0; polN=0; polCl=0; polCd=0; }
+  }
+  if(!state.paused){
+    /* Adaptive stepping: run solver steps until this frame's time
+       budget is used (quality selector), instead of a fixed 2-5
+       steps/frame. On a typical laptop this is several times more
+       steps per second, so the flow settles in seconds; on a slow
+       device it degrades to fewer steps rather than freezing. */
+    var t0=performance.now(), stepsDone=0;
+    /* Pitch/DRS/plate transitions are time-based (~0.6 s) in the block
+       above, independent of solver steps/s; neighbour-refill of freed
+       cells keeps the moving body from shocking the flow. */
+    do{
+      step(); stepsSinceChange++; stepsDone++; stepsAcc++;
+      var cc=coefficients();
+      if(!isFinite(cc[0])||!isFinite(cc[1])||Math.abs(cc[0])>50){
+        initFlow(); resetAveraging(); seedSmoke(true); RHO_REF=1; break; // stability guard
+      }
+      if(stepsSinceChange>PROV&&stepsSinceChange%20===0){clHist.push(cc[0]);if(clHist.length>120)clHist.shift();}
+      if(stepsSinceChange>PROV){
+        if(avgN===0){ clAvg=cc[0]; cdAvg=cc[1]; clVar=0; cdVar=0; }
+        else { var a=1/Math.min(avgN+1,AVG_WINDOW), dcl=cc[0]-clAvg, dcd=cc[1]-cdAvg;
+          clAvg+=dcl*a; cdAvg+=dcd*a;
+          clVar=(1-a)*(clVar+a*dcl*dcl); cdVar=(1-a)*(cdVar+a*dcd*dcd); }
+        avgN++;
+        if(stepsSinceChange>SETTLE){polCl+=cc[0];polCd+=cc[1];polN++;}
+      }
+    }while(stepsDone<80 && performance.now()-t0<state.budget);
+    updateDisplayFields(stepsDone);
+    updateSmoke(dtF0); drawSmoke();
+  }
+  if(!dispInit) updateDisplayFields(0);
+  render();
+  if(now-readoutT>180){readoutT=now;updateReadouts();}
+}
+requestAnimationFrame(loop);
+})();
+</script>
+<script>
+(function(){var saved=null;window.addEventListener("beforeprint",function(){saved=[];document.querySelectorAll("details").forEach(function(d){saved.push(d.open);d.open=true;});});window.addEventListener("afterprint",function(){if(!saved)return;document.querySelectorAll("details").forEach(function(d,i){d.open=saved[i];});saved=null;});})();
+</script>
+</body>
+</html>
