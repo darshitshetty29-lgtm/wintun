@@ -764,13 +764,13 @@ function step(){
 }
 
 /* ============ Geometry: NACA 4-digit, F1 wing, cylinder, plate ============ */
-function nacaPoints(code){
+function nacaPoints(code,M){
   var m=+code[0]/100, p=+code[1]/10, t=+code.slice(2)/100, pts=[], i, x;
   function yt(x){return 5*t*(0.2969*Math.sqrt(x)-0.1260*x-0.3516*x*x+0.2843*x*x*x-0.1036*x*x*x*x);}
   function yc(x){ if(m===0||p===0) return [0,0];
     if(x<p) return [m/(p*p)*(2*p*x-x*x), 2*m/(p*p)*(p-x)];
     return [m/((1-p)*(1-p))*((1-2*p)+2*p*x-x*x), 2*m/((1-p)*(1-p))*(p-x)]; }
-  var M=60, upper=[], lower=[];
+  M=M||60; var upper=[], lower=[];
   for(i=0;i<=M;i++){ x=0.5*(1-Math.cos(Math.PI*i/M));
     var c=yc(x), th=Math.atan(c[1]), thk=yt(x);
     upper.push([x-thk*Math.sin(th), c[0]+thk*Math.cos(th)]);
@@ -782,10 +782,10 @@ function nacaPoints(code){
    Each element is placed by its leading-edge position and its chord-line
    angle theta (positive = nose up, so a deflected flap has theta > 0 and a
    drooped slat theta < 0). The whole assembly is then pitched by alpha. */
-function elementPoly(code,chordFrac,leX,leY,thetaDeg,invert){
+function elementPoly(code,chordFrac,leX,leY,thetaDeg,invert,M){
   var th=thetaDeg*Math.PI/180;
   var dir=[Math.cos(th),-Math.sin(th)], nor=[Math.sin(th),Math.cos(th)];
-  return nacaPoints(code).map(function(p){
+  return nacaPoints(code,M).map(function(p){
     var y=invert?-p[1]:p[1];
     return [leX+chordFrac*(p[0]*dir[0]+y*nor[0]),
             leY+chordFrac*(p[0]*dir[1]+y*nor[1])];
@@ -814,7 +814,12 @@ function rasterize(poly){
 }
 var state={body:"0012",config:"clean",aoa:6,aoaCur:6,speed:30,fluid:"air",view:"vel",velScale:"rel",paused:false,budget:16,drs:"closed",plate:"edge"};
 var drsCur=0, plateCur=0, builtDrs=0, builtPlate=0; /* animated DRS flap (0 closed, 1 open) and plate orientation (0 edge-on, 90 face-on) */
-var bodyPolys=[], builtAoa=6;
+var bodyPolys=[], displayPolys=[], builtAoa=6;
+/* bodyPolys (M=60 outlines) rasterise the solver solid mask and are
+   unchanged. displayPolys are the same analytic geometry sampled far
+   more densely (M=240 aerofoil elements, 256-gon cylinder, 1-cell
+   nozzle walls) purely so the filled boundary edge is a smooth
+   anti-aliased curve at display resolution, with no faceting. */
 var prevSolid=new Uint8Array(N);
 /* Cells newly exposed when the body moves/pitches held frozen stale
    populations; re-seed them from neighbouring fluid so pitching does
@@ -874,7 +879,7 @@ function nozzleHalf(x){
 function buildBody(){
   builtAoa=state.aoaCur; builtDrs=drsCur; builtPlate=plateCur;
   prevSolid.set(solid);
-  solid.fill(0); bodyPolys=[];
+  solid.fill(0); bodyPolys=[]; displayPolys=[];
   var a=state.aoaCur, b=state.body;
   if(b==="cyl"){
     var r=CHORD*0.25;
@@ -883,6 +888,8 @@ function buildBody(){
     }
     var circ=[]; for(var k=0;k<64;k++){var t=k/64*2*Math.PI;circ.push([CX+r*Math.cos(t),CY+r*Math.sin(t)]);}
     bodyPolys=[circ];
+    var circD=[]; for(var k2=0;k2<256;k2++){var t2=k2/256*2*Math.PI;circD.push([CX+r*Math.cos(t2),CY+r*Math.sin(t2)]);}
+    displayPolys=[circD];
     var bbC=unionBBox(bodyBBox,polysBBox(bodyPolys)); bodyBBox=polysBBox(bodyPolys);
     classifyCells(bbC); fixExposedCells(bbC); computeWallDist(bodyBBox); return;
   }
@@ -897,12 +904,21 @@ function buildBody(){
                [pcx+hl*ax[0]-ht*nr[0],CY+hl*ax[1]-ht*nr[1]],
                [pcx+hl*ax[0]+ht*nr[0],CY+hl*ax[1]+ht*nr[1]],
                [pcx-hl*ax[0]+ht*nr[0],CY-hl*ax[1]+ht*nr[1]]]];
+    displayPolys=bodyPolys; // rectangle: outline already exact
   } else if(b==="nozzle"){
-    var top=[[0,0],[NX,0]], bot=[[0,NY],[NX,NY]], nx2;
-    for(nx2=NX;nx2>=0;nx2-=8) top.push([nx2,CY-nozzleHalf(nx2)]);
-    for(nx2=NX;nx2>=0;nx2-=8) bot.push([nx2,CY+nozzleHalf(nx2)]);
-    bodyPolys=[top,bot];
-  } else if(b==="f1"){
+    function nozzlePolys(step){
+      var top=[[0,0],[NX,0]], bot=[[0,NY],[NX,NY]], nx2;
+      for(nx2=NX;nx2>=0;nx2-=step) top.push([nx2,CY-nozzleHalf(nx2)]);
+      for(nx2=NX;nx2>=0;nx2-=step) bot.push([nx2,CY+nozzleHalf(nx2)]);
+      return [top,bot];
+    }
+    bodyPolys=nozzlePolys(8);      // solver mask, as before
+    displayPolys=nozzlePolys(1);   // smooth wall curve for display
+  } else {
+    /* Aerofoil/F1 assembly in aero coordinates at outline density M:
+       M=60 rasterises the solver mask (unchanged), M=240 is drawn. */
+    function aeroPolys(M){
+    if(b==="f1"){
     // Inverted multi-element wing: cambered main plane flipped (suction side
     // down) plus a rear flap element deflected up, slot between them.
     // Design incidence is in the geometry: reference alpha = 0 deg.
@@ -925,10 +941,10 @@ function buildBody(){
     var flapTheta=-20+28*drsCur, fTh=flapTheta*Math.PI/180;
     var pivotX=1.0583, pivotY=0.2231; // 90% flap chord in the closed position
     var flapLeX=pivotX-0.36*Math.cos(fTh), flapLeY=pivotY+0.36*Math.sin(fTh);
-    polys=[elementPoly("4412",0.72,0.03,0.02,0,true),
-           elementPoly("4412",0.40,flapLeX,flapLeY,flapTheta,true)];
-  } else {
-    polys=[elementPoly(b,1,0,0,0,false)];
+    return [elementPoly("4412",0.72,0.03,0.02,0,true,M),
+           elementPoly("4412",0.40,flapLeX,flapLeY,flapTheta,true,M)];
+    }
+    var pp=[elementPoly(b,1,0,0,0,false,M)];
     if(state.config==="slat"||state.config==="both"){
       /* Slat rigging follows the Balaji et al. (2006, J. Aircraft)
          three-element reference: deviation 25 deg nose-down, gap
@@ -939,7 +955,7 @@ function buildBody(){
          open on the raster grid (solid masks remain >=2.8 cells apart
          at alpha 0-20 deg), so slot flow accelerates over the main
          upper surface. */
-      polys.push(elementPoly("2412",0.16,-0.155,-0.041,-25,false));
+      pp.push(elementPoly("2412",0.16,-0.155,-0.041,-25,false,M));
     }
     if(state.config==="flap"||state.config==="both"){
       /* Flap rigging: Balaji et al. (2006) takeoff reference —
@@ -947,8 +963,12 @@ function buildBody(){
          overhang Of = 0 (flap LE at the main TE station, x = 1.0c,
          0.032c below the chord line). 0.30c element, tip ~0.13c
          below the chord line. */
-      polys.push(elementPoly("2412",0.30,1.0,-0.032,20,false));
+      pp.push(elementPoly("2412",0.30,1.0,-0.032,20,false,M));
     }
+    return pp;
+    }
+    polys=aeroPolys(60);
+    displayPolys=aeroPolys(240).map(function(poly){return aeroToCanvas(poly,a);});
   }
   if(!bodyPolys.length) bodyPolys=polys.map(function(poly){return aeroToCanvas(poly,a);});
   bodyPolys.forEach(rasterize);
@@ -1250,13 +1270,20 @@ function drawOverlay(){
     octx.strokeStyle="rgba(255,255,255,0.85)"; octx.lineWidth=1.7*lw;
     for(s=0;s<38;s++){ y=VY0+3+s*(CH-6)/37; streamline(VX0+2,y,S); }
   }
-  // body: dark fill with a light edge so it reads against every palette
-  bodyPolys.forEach(function(poly){
+  /* Body: solid black fill, NO border stroke. The previous light
+     stroke straddled the surface as a bright halo/double edge and
+     the 94%-opacity fill let the contour bleed through, which read
+     as a pixelated boundary. An opaque black fill of the dense
+     display outline gives one clean anti-aliased edge against the
+     contour on every palette, for every body (aerofoil elements,
+     F1 wing, cylinder, plate, nozzle walls). Drawn last on the
+     overlay, so streamlines/smoke never cross the body. */
+  octx.fillStyle="#000000";
+  (displayPolys.length?displayPolys:bodyPolys).forEach(function(poly){
     octx.beginPath();
     poly.forEach(function(p,i){ i?octx.lineTo((p[0]-VX0)*S,(p[1]-VY0)*S):octx.moveTo((p[0]-VX0)*S,(p[1]-VY0)*S); });
     octx.closePath();
-    octx.fillStyle="rgba(5,8,14,0.94)"; octx.fill();
-    octx.strokeStyle="rgba(232,236,244,0.95)"; octx.lineWidth=2.2*lw; octx.stroke();
+    octx.fill();
   });
 }
 /* Smoke tracers: seeded continuously and uniformly across the full
