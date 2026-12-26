@@ -959,9 +959,87 @@ function buildBody(){
 }
 
 /* ============ Rendering ============ */
+/* Display-resolution rendering. The three stacked canvases (contour,
+   smoke, overlay) previously had fixed backing stores of 448/560 px
+   stretched over a ~900 CSS px frame, so the aerofoil outline and
+   streamlines were upscaled ~2x (more on retina) and looked
+   pixelated. Backing stores now match the displayed size times
+   devicePixelRatio (capped at 2.5 for performance), so the body
+   outline, streamlines and smoke are drawn as anti-aliased vector
+   paths at full display resolution. The contour scalar field is
+   bilinearly upsampled into an offscreen field canvas (two-thirds
+   of the backing width, 448-896 px, separable interpolation with
+   precomputed weights) and composited with smoothing,
+   which is visually identical to per-device-pixel interpolation of
+   the same smooth field at a fraction of the CPU cost. Solver,
+   geometry, colours and scales are untouched. */
 var cv=document.getElementById("flow"), ctx=cv.getContext("2d");
 var ov=document.getElementById("overlay"), octx=ov.getContext("2d");
-var img=ctx.createImageData(cv.width,cv.height);
+var smkCv=document.getElementById("smokeCv"), smk=smkCv.getContext("2d");
+var fieldCv=document.createElement("canvas"), fieldCtx=fieldCv.getContext("2d");
+var fieldImg=null, field32=null, fieldTmp=null;
+var fieldXIdx=null, fieldXW=null, fieldYIdx=null, fieldYW=null;
+var chartScale=1;
+function resizeCanvases(){
+  var box=cv.parentElement;
+  var cssW=(box&&box.clientWidth)||cv.clientWidth||560;
+  var dpr=Math.min(2.5,Math.max(1,window.devicePixelRatio||1));
+  var cropW=VX1-VX0, cropH=VY1-VY0;
+  var bw=Math.max(320,Math.round(cssW*dpr)), bh=Math.round(bw*cropH/cropW);
+  if(cv.width!==bw||cv.height!==bh){
+    /* Preserve smoke trails across the resize. */
+    var keep=null;
+    if(smkCv.width>0&&smkCv.height>0){
+      keep=document.createElement("canvas");
+      keep.width=smkCv.width; keep.height=smkCv.height;
+      keep.getContext("2d").drawImage(smkCv,0,0);
+    }
+    cv.width=bw; cv.height=bh;
+    ov.width=bw; ov.height=bh;
+    smkCv.width=bw; smkCv.height=bh;
+    ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality="high";
+    if(keep){
+      smk.imageSmoothingEnabled=true; smk.imageSmoothingQuality="high";
+      smk.drawImage(keep,0,0,bw,bh);
+    }
+    var fw=Math.max(448,Math.min(896,Math.round(bw*2/3)));
+    var fh=Math.round(fw*cropH/cropW);
+    if(fieldCv.width!==fw||fieldCv.height!==fh){
+      fieldCv.width=fw; fieldCv.height=fh;
+      fieldImg=fieldCtx.createImageData(fw,fh);
+      field32=new Uint32Array(fieldImg.data.buffer);
+      fieldTmp=new Float32Array(cropH*fw);
+      fieldXIdx=new Int32Array(fw); fieldXW=new Float32Array(fw);
+      fieldYIdx=new Int32Array(fh); fieldYW=new Float32Array(fh);
+      var px,py,fx,fy;
+      for(px=0;px<fw;px++){ fx=(px+0.5)*cropW/fw-0.5;
+        fieldXW[px]=fx-Math.floor(fx);
+        fieldXIdx[px]=Math.max(0,Math.min(cropW-2,Math.floor(fx))); }
+      for(py=0;py<fh;py++){ fy=(py+0.5)*cropH/fh-0.5;
+        fieldYW[py]=fy-Math.floor(fy);
+        fieldYIdx[py]=Math.max(0,Math.min(cropH-2,Math.floor(fy))); }
+    }
+  }
+  /* Polar chart likewise: logical 900x430 drawing coordinates,
+     backing store at display resolution, scaled in drawChart(). */
+  var ch=document.getElementById("chart");
+  if(ch&&ch.clientWidth){
+    var cw2=Math.round(ch.clientWidth*dpr), chh=Math.round(cw2*430/900);
+    if(ch.width!==cw2||ch.height!==chh){ ch.width=cw2; ch.height=chh; }
+    chartScale=ch.width/900;
+  }
+}
+var resizeQueued=false;
+function queueResize(){
+  if(resizeQueued) return; resizeQueued=true;
+  requestAnimationFrame(function(){
+    resizeQueued=false; resizeCanvases(); drawChart(); drawOverlay();
+  });
+}
+window.addEventListener("resize",queueResize);
+window.addEventListener("orientationchange",queueResize);
+if(window.ResizeObserver&&cv.parentElement)
+  new ResizeObserver(queueResize).observe(cv.parentElement);
 /* Contour palettes on fixed scales, never auto-rescaled or
    auto-normalised per frame. Legend gradients in the stylesheet
    use exactly these stops. Solver values are untouched; only the
@@ -1002,6 +1080,16 @@ var cpLUT=ramp([[0,0,4,239],[0.05,0,41,255],[0.1,0,81,255],[0.15,0,120,255],[0.2
    diverging palette, blue (one sense of rotation) through a dark
    zero centre to red/orange (the other sense). */
 var vortLUT=ramp([[0,46,111,176],[0.12,61,127,184],[0.25,74,111,165],[0.37,58,74,122],[0.46,26,30,61],[0.5,16,19,31],[0.54,61,30,46],[0.63,138,58,74],[0.75,184,74,58],[0.88,217,122,58],[1,232,184,74]]);
+/* Packed 32-bit versions of the same palettes for single-write
+   ImageData fills in the upsampled field canvas. */
+var IS_LE=(function(){var b=new ArrayBuffer(4);
+  new Uint32Array(b)[0]=0x01020304; return new Uint8Array(b)[0]===0x04;})();
+function makeLUT32(lut){ var o=new Uint32Array(256),i;
+  for(i=0;i<256;i++) o[i]=IS_LE
+    ?(255<<24)|(lut[i*3+2]<<16)|(lut[i*3+1]<<8)|lut[i*3]
+    :(lut[i*3]<<24)|(lut[i*3+1]<<16)|(lut[i*3+2]<<8)|255;
+  return o; }
+var velLUT32=makeLUT32(velLUT), cpLUT32=makeLUT32(cpLUT), vortLUT32=makeLUT32(vortLUT);
 /* Update smoothed display fields (display crop only). Velocity EMA
    window ~700 steps, pressure/density ~2200 steps: genuine
    unsteadiness (shedding, stall) still shows, but residual acoustic
@@ -1082,22 +1170,31 @@ function render(){
       scalar2[ci]=0.25*(a2+2*scalar[ci]+b2); }
     var tmpB=scalar;scalar=scalar2;scalar2=tmpB;
   }
-  var lut=state.view==="pres"?cpLUT:(state.view==="vort"?vortLUT:velLUT);
-  var d=img.data, W=cv.width, H=cv.height, px,py;
-  for(py=0;py<H;py++){
-    var fy=(py+0.5)*CH/H-0.5, y0=Math.floor(fy), ty=fy-y0;
-    y0=Math.max(0,Math.min(CH-2,y0));
-    for(px=0;px<W;px++){
-      var fx=(px+0.5)*CW/W-0.5, x0=Math.floor(fx), tx=fx-x0;
-      x0=Math.max(0,Math.min(CW-2,x0));
-      var o=(py*W+px)*4;
-      var a=scalar[y0*CW+x0],b=scalar[y0*CW+x0+1],c=scalar[(y0+1)*CW+x0],e=scalar[(y0+1)*CW+x0+1];
-      var t=(a*(1-tx)+b*tx)*(1-ty)+(c*(1-tx)+e*tx)*ty;
-      var idx=Math.max(0,Math.min(255,(t*255)|0));
-      d[o]=lut[idx*3];d[o+1]=lut[idx*3+1];d[o+2]=lut[idx*3+2];d[o+3]=255;
+  /* Bilinear upsample of the scalar field into the offscreen field
+     canvas (separable: horizontal pass, then vertical pass fused
+     with the palette lookup), then composite at full backing-store
+     resolution with smoothing. Same field, same fixed
+     palettes; no blocky cells at any display size. */
+  if(!fieldImg) resizeCanvases();
+  var lut32=state.view==="pres"?cpLUT32:(state.view==="vort"?vortLUT32:velLUT32);
+  var FW=fieldCv.width, FH=fieldCv.height, px,py;
+  for(y=0;y<CH;y++){
+    var r=y*CW, o=y*FW;
+    for(px=0;px<FW;px++){
+      var i0=fieldXIdx[px], wx=fieldXW[px];
+      fieldTmp[o+px]=scalar[r+i0]*(1-wx)+scalar[r+i0+1]*wx;
     }
   }
-  ctx.putImageData(img,0,0);
+  for(py=0;py<FH;py++){
+    var y0=fieldYIdx[py], wy=fieldYW[py], r0=y0*FW, r1=(y0+1)*FW, o2=py*FW;
+    for(px=0;px<FW;px++){
+      var t=fieldTmp[r0+px]*(1-wy)+fieldTmp[r1+px]*wy;
+      field32[o2+px]=lut32[t<=0?0:t>=1?255:(t*255)|0];
+    }
+  }
+  fieldCtx.putImageData(fieldImg,0,0);
+  ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality="medium";
+  ctx.drawImage(fieldCv,0,0,cv.width,cv.height);
   if((frameCount&1)===0||Math.abs(state.aoa-state.aoaCur)>0.05) drawOverlay();
 }
 var SVX=0, SVY=0;
@@ -1108,19 +1205,21 @@ function sampleVel(x,y){
   SVY=(dispUy[n0]*(1-fx)+dispUy[n0+1]*fx)*(1-fy)+(dispUy[n0+NX]*(1-fx)+dispUy[n0+NX+1]*fx)*fy;
 }
 var smoke=[], smokeLane=0;
-var smkCv=document.getElementById("smokeCv"), smk=smkCv.getContext("2d");
 function streamline(x,y,S){
   /* RK2 (midpoint) integration through the smoothed velocity field with
      fixed arc-length steps, so lines traverse slow wake/recirculation
      zones instead of stalling; they end only at the outlet, the walls,
      the body, or a genuine stagnation point. */
-  var ds=2.6, maxSteps=Math.ceil(CW/ds)+160;
+  /* 1.3-cell steps (halved from 2.6): at display resolution the
+     polyline now follows the curvature around the leading edge and
+     through the slots without visible straight segments. */
+  var ds=1.3, maxSteps=Math.ceil(CW/ds)+320;
   octx.beginPath(); octx.moveTo((x-VX0)*S,(y-VY0)*S);
   for(var k=0;k<maxSteps;k++){
-    sampleVel(x,y); var sp=Math.hypot(SVX,SVY);
+    sampleVel(x,y); var sp=Math.sqrt(SVX*SVX+SVY*SVY);
     if(sp<0.0012) break; // stagnation
     var mx=x+SVX/sp*ds*0.5, my=y+SVY/sp*ds*0.5;
-    sampleVel(mx,my); var sp2=Math.hypot(SVX,SVY);
+    sampleVel(mx,my); var sp2=Math.sqrt(SVX*SVX+SVY*SVY);
     if(sp2<0.0012) break;
     x+=SVX/sp2*ds; y+=SVY/sp2*ds;
     if(x>=VX1-1||x<VX0+0.5||y<VY0+0.8||y>=VY1-0.8) { octx.lineTo((Math.min(x,VX1-1)-VX0)*S,(y-VY0)*S); break; }
@@ -1131,7 +1230,13 @@ function streamline(x,y,S){
 }
 function drawOverlay(){
   var S=ov.width/CW;
+  /* Line widths scale with backing-store resolution so the visual
+     weight is unchanged from the original 560 px overlay
+     (S = 2.5 device px per cell) at every display size, while the
+     strokes themselves are anti-aliased at full resolution. */
+  var lw=S/2.5;
   octx.clearRect(0,0,ov.width,ov.height);
+  octx.lineJoin="round"; octx.lineCap="round";
   if(document.getElementById("streamChk").checked){
     var s,y;
     /* ONE uniform seed rake across the full display height, even
@@ -1142,7 +1247,7 @@ function drawOverlay(){
        coverage of the slots/wake while staying clean.
        Uniform bright white at constant alpha (no speed/x/age
        fade). */
-    octx.strokeStyle="rgba(255,255,255,0.85)"; octx.lineWidth=1.7;
+    octx.strokeStyle="rgba(255,255,255,0.85)"; octx.lineWidth=1.7*lw;
     for(s=0;s<38;s++){ y=VY0+3+s*(CH-6)/37; streamline(VX0+2,y,S); }
   }
   // body: dark fill with a light edge so it reads against every palette
@@ -1151,7 +1256,7 @@ function drawOverlay(){
     poly.forEach(function(p,i){ i?octx.lineTo((p[0]-VX0)*S,(p[1]-VY0)*S):octx.moveTo((p[0]-VX0)*S,(p[1]-VY0)*S); });
     octx.closePath();
     octx.fillStyle="rgba(5,8,14,0.94)"; octx.fill();
-    octx.strokeStyle="rgba(232,236,244,0.95)"; octx.lineWidth=2.2; octx.stroke();
+    octx.strokeStyle="rgba(232,236,244,0.95)"; octx.lineWidth=2.2*lw; octx.stroke();
   });
 }
 /* Smoke tracers: seeded continuously and uniformly across the full
@@ -1239,10 +1344,11 @@ function drawSmoke(){
   var fade=0.10*Math.max(0.35,Math.min(2.2,smokeFactor()));
   smk.fillStyle="rgba(0,0,0,"+fade.toFixed(3)+")"; smk.fillRect(0,0,smkCv.width,smkCv.height);
   smk.globalCompositeOperation="source-over";
-  smk.lineCap="round";
+  smk.lineCap="round"; smk.lineJoin="round";
   smk.beginPath();
   smoke.forEach(function(p){ smk.moveTo((p[2]-VX0)*S,(p[3]-VY0)*S); smk.lineTo((p[0]-VX0)*S,(p[1]-VY0)*S); });
-  smk.strokeStyle="rgba(255,255,255,"+(0.62*Math.max(0.55,Math.min(1,0.5+0.5*smokeFactor()))).toFixed(3)+")"; smk.lineWidth=1.4; smk.stroke();
+  smk.strokeStyle="rgba(255,255,255,"+(0.62*Math.max(0.55,Math.min(1,0.5+0.5*smokeFactor()))).toFixed(3)+")";
+  smk.lineWidth=1.4*(S/2.5); smk.stroke();
 }
 /* ============ Coefficients, readouts, polar ============ */
 var fluids={air:{rho:1.204,nu:1.516e-5,min:5,max:80,def:30,label:"Wind speed",absMax:90},
@@ -1388,7 +1494,10 @@ function updateReadouts(){
 /* ============ Chart ============ */
 function drawChart(){
   var ch=document.getElementById("chart"), g=ch.getContext("2d");
-  var W=ch.width,H=ch.height,L=80,R=80,T=60,B=56;
+  /* Logical 900x430 coordinates scaled to the display-resolution
+     backing store set by resizeCanvases(). */
+  var W=900,H=430,L=80,R=80,T=60,B=56;
+  g.setTransform(chartScale,0,0,chartScale,0,0);
   g.clearRect(0,0,W,H);
   var pts=Object.keys(polar).filter(function(k){return k.indexOf(condKey()+"|")===0;})
     .map(function(k){return polar[k];}).sort(function(p,q2){return p.aoa-q2.aoa;});
@@ -1581,15 +1690,19 @@ document.getElementById("clearBtn").onclick=function(){
 document.getElementById("clearAllBtn").onclick=function(){polar={};drawChart();};
 function download(name,href){var a=document.createElement("a");a.href=href;a.download=name;a.click();}
 document.getElementById("pngBtn").onclick=function(){
-  var c=document.createElement("canvas");c.width=cv.width*3;c.height=cv.height*3+42;
-  var g=c.getContext("2d");g.imageSmoothingEnabled=true;
-  g.drawImage(cv,0,0,cv.width*3,cv.height*3);g.drawImage(smkCv,0,0,cv.width*3,cv.height*3);g.drawImage(ov,0,0,cv.width*3,cv.height*3);
-  g.fillStyle="rgba(11,14,19,0.92)";g.fillRect(0,cv.height*3,c.width,42);
-  g.fillStyle="#e8ecf4";g.font="600 18px 'IBM Plex Mono',monospace";
+  /* Export at native backing-store resolution (at least the
+     previous 1344 px width), caption scaled to match. */
+  var ew=Math.max(cv.width,1344), eh=Math.round(ew*cv.height/cv.width);
+  var k=ew/1344, capH=Math.round(42*k);
+  var c=document.createElement("canvas");c.width=ew;c.height=eh+capH;
+  var g=c.getContext("2d");g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";
+  g.drawImage(cv,0,0,ew,eh);g.drawImage(smkCv,0,0,ew,eh);g.drawImage(ov,0,0,ew,eh);
+  g.fillStyle="rgba(11,14,19,0.92)";g.fillRect(0,eh,c.width,capH);
+  g.fillStyle="#e8ecf4";g.font="600 "+Math.round(18*k)+"px 'IBM Plex Mono',monospace";
   g.fillText("WinTun · "+condLabel()+(state.body==="nozzle"
     ?(nozEMA?" · Ut/Uin="+nozEMA[0].toFixed(2)+" Cp,t="+nozEMA[1].toFixed(2):"")
     :" · α="+state.aoa.toFixed(1)+"° · CL="+clAvg.toFixed(2)+" CD="+cdAvg.toFixed(3)+" L/D="+(cdAvg>0.005?(clAvg/cdAvg).toFixed(1):"—"))
-    +" · lattice Re≈"+Math.round(latticeRe()),16,cv.height*3+28);
+    +" · lattice Re≈"+Math.round(latticeRe()),Math.round(16*k),eh+Math.round(28*k));
   download("wintun-"+state.body+"-aoa"+state.aoa+".png",c.toDataURL("image/png"));
 };
 document.getElementById("csvBtn").onclick=function(){
@@ -1627,6 +1740,7 @@ function buildPresets(){
 buildPresets();
 
 /* ============ Main loop ============ */
+resizeCanvases();
 buildBody(); initFlow(); applySpeed(); TAU=TAU_TARGET; NU_LAT=(TAU-0.5)/3; drawChart();
 var frameCount=0, lastT=performance.now(), frames=0, fpsT=performance.now(), readoutT=0, stepsAcc=0;
 function loop(now){
