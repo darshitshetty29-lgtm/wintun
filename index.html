@@ -1270,21 +1270,39 @@ function drawOverlay(){
     octx.strokeStyle="rgba(255,255,255,0.85)"; octx.lineWidth=1.7*lw;
     for(s=0;s<38;s++){ y=VY0+3+s*(CH-6)/37; streamline(VX0+2,y,S); }
   }
-  /* Body: solid black fill, NO border stroke. The previous light
-     stroke straddled the surface as a bright halo/double edge and
-     the 94%-opacity fill let the contour bleed through, which read
-     as a pixelated boundary. An opaque black fill of the dense
-     display outline gives one clean anti-aliased edge against the
-     contour on every palette, for every body (aerofoil elements,
-     F1 wing, cylinder, plate, nozzle walls). Drawn last on the
-     overlay, so streamlines/smoke never cross the body. */
-  octx.fillStyle="#000000";
-  (displayPolys.length?displayPolys:bodyPolys).forEach(function(poly){
-    octx.beginPath();
-    poly.forEach(function(p,i){ i?octx.lineTo((p[0]-VX0)*S,(p[1]-VY0)*S):octx.moveTo((p[0]-VX0)*S,(p[1]-VY0)*S); });
-    octx.closePath();
-    octx.fill();
+  /* Body: solid black fill + crisp white outline, drawn last on
+     the overlay so streamlines/smoke never cross the body. Max
+     quality comes from three things together: (1) the dense
+     display outline (M=240 aerofoil elements, 256-gon cylinder,
+     1-cell nozzle walls), so the edge is a smooth curve with no
+     faceting; (2) the overlay backing store at displayed size x
+     devicePixelRatio (resizeCanvases), so fill and stroke are
+     anti-aliased at full resolution; (3) fully opaque colours —
+     black fill and white stroke, no translucency — so neither
+     contour bleed nor a soft halo/double edge can form. Fill and
+     stroke share one Path2D per element (identical geometry, the
+     stroke centred exactly on the surface), all fills first, then
+     all strokes, so no element's fill can cover a neighbour's
+     outline at the slots. Stroke width is a constant 1.4 CSS px
+     at every display size and pixel ratio (device px per CSS px
+     = backing width / client width), thin enough to stay a clean
+     single edge on the slat/flap and plate, with round joins so
+     the leading/trailing edges and plate corners stay smooth.
+     Applies to every body: aerofoil elements, F1 wing, cylinder,
+     plate, nozzle walls. Solver mask, geometry, contour colours
+     and streamlines are untouched. */
+  var bodyPaths=(displayPolys.length?displayPolys:bodyPolys).map(function(poly){
+    var path=new Path2D();
+    poly.forEach(function(p,i){ i?path.lineTo((p[0]-VX0)*S,(p[1]-VY0)*S):path.moveTo((p[0]-VX0)*S,(p[1]-VY0)*S); });
+    path.closePath();
+    return path;
   });
+  octx.fillStyle="#000000";
+  bodyPaths.forEach(function(path){ octx.fill(path); });
+  octx.strokeStyle="#ffffff";
+  octx.lineWidth=1.4*(ov.clientWidth?ov.width/ov.clientWidth:lw);
+  octx.lineJoin="round"; octx.lineCap="round";
+  bodyPaths.forEach(function(path){ octx.stroke(path); });
 }
 /* Smoke tracers: seeded continuously and uniformly across the full
    inlet height, wall to wall, advected through the smoothed field all
